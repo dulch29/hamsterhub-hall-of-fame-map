@@ -8,6 +8,7 @@ import { useBubbleMorph } from "./useBubbleMorph";
 import type { StudentCompetition } from "../data/studentCompetitions";
 import { CompetitionList, CompetitionPresentation } from "./CompetitionContent";
 import { resolveStudentPortrait } from "./studentPortrait";
+import { resolveGodangProjectUrl } from "../data/godangLinks";
 
 export function StudentPreview({ kid, award, onBack, source = null, closing = false, animate = false, onClosed = () => {}, portraitUrl, fictional = false, layout, sourceBounds, competitions, competitionId, onCompetition, onTypeTick }: {
   kid: Kid; award: RecipientAward; onBack: (animate?: boolean) => void;
@@ -68,6 +69,8 @@ export function StudentPreview({ kid, award, onBack, source = null, closing = fa
   const pdfUrl = safeImageUrl(competition?.presentationUrl);
   const previewPortrait = resolveStudentPortrait(kid, portraitUrl);
   const showReadMore = Boolean(project && (expanded || (truncated === true && project.shortDescription.length > 180)));
+  const showFullProjectButton = Boolean(competition && project);
+  const godangUrl = showFullProjectButton ? safeExternalUrl(resolveGodangProjectUrl(project!.title)) : null;
   return (
     <section ref={root} className="student-preview" aria-label="โปรไฟล์เบื้องต้น" lang="th"
       data-stage={competition ? "competition" : "student"}
@@ -107,11 +110,18 @@ export function StudentPreview({ kid, award, onBack, source = null, closing = fa
           {competition && <CompetitionPresentation key={competition.award.id} entry={competition} descriptionId={descriptionId} expanded={expanded}
             pdfUrl={pdfUrl} speaker={kid.nickname || kid.displayName} onTypeTick={onTypeTick} onTruncate={setTruncated} />}
         </div>
-        {(!competition || showReadMore) && <footer className="student-preview__footer">
+        {(!competition || showFullProjectButton || showReadMore) && <footer className="student-preview__footer">
           {!competition && (profileUrl ? <a className="student-profile-link" href={profileUrl} target="_blank" rel="noopener noreferrer">
             <span>{kid.nickname ? `ดูโปรไฟล์ ${kid.nickname}` : "ดูโปรไฟล์"}</span><span aria-hidden="true">↗</span>
             <span className="visually-hidden">ของ {kid.displayName} (เปิดแท็บใหม่)</span>
           </a> : <p className="discovery-muted">ยังไม่มีลิงก์โปรไฟล์ที่ใช้งานได้</p>)}
+          {showFullProjectButton && (godangUrl ? <a className="student-project-link" href={godangUrl} target="_blank" rel="noopener noreferrer"
+            aria-label={`ดูโปรเจกต์เต็ม: ${project!.title} (เปิดแท็บใหม่)`}>
+            <span>ดูโปรเจกต์เต็ม</span><span aria-hidden="true">↗</span>
+          </a> : <button type="button" className="student-project-link" disabled
+            aria-label={`ดูโปรเจกต์เต็ม: ${project!.title} (ยังไม่มีใน Hamster Nest)`}>
+            <span>ดูโปรเจกต์เต็ม</span><span aria-hidden="true">↗</span>
+          </button>)}
           {showReadMore && <button className="student-preview__read-more"
             aria-expanded={expanded} aria-controls={descriptionId} onClick={() => setExpanded((value) => !value)}>
             {expanded ? "แสดงน้อยลง" : "อ่านเพิ่มเติม"} <span aria-hidden="true">{expanded ? "−" : "+"}</span>

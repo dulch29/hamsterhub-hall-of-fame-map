@@ -25,6 +25,7 @@ test("student entry lists every competition before fetching any project presenta
   assert.equal(html.includes('src="/demo/project-1.svg"'), false);
   assert.equal(html.includes("maze-notes.pdf"), false);
   assert.match(html, /student-profile-link/);
+  assert.equal(html.includes("student-project-link"), false);
   const { kids, groups } = createDiscoveryDemo();
   const kid = { ...kids[0]!, nickname: "เตอร์" };
   const group = groups.find((entry) => entry.province === kid.province)!;
@@ -50,6 +51,8 @@ test("competition detail renders its own project, footer PDF action, and keeps p
   const pdfIndex = html.indexOf('class="student-preview__document"');
   assert.ok(pdfIndex > 0 && pdfIndex < headingEnd && headingEnd < galleryStart);
   assert.equal(html.includes("student-profile-link"), false);
+  assert.match(html, /<button type="button" class="student-project-link" disabled=""/);
+  assert.match(html, /ดูโปรเจกต์เต็ม/);
   assert.match(html, /Full PDF/);
   assert.match(html, /href="\/demo\/maze-notes.pdf" target="_blank" rel="noopener noreferrer"/);
   assert.equal(html.includes('src="/demo/maze-route.svg"'), false);
@@ -60,11 +63,13 @@ test("missing links and PDF-only competitions remain usable without featured-pro
   const missing = preview(0, "explorer");
   assert.match(missing, /ยังไม่ได้เชื่อมผลงานกับการแข่งขันนี้/);
   assert.match(missing, /ยังไม่มีสไลด์ภาพ/);
+  assert.equal(missing.includes("student-project-link"), false);
   const presentationHtml = missing.slice(missing.indexOf('class="competition-presentation"'));
   assert.equal(presentationHtml.includes("Hamster Maze"), false);
   const pdfOnly = preview(1, "ocean");
   assert.match(pdfOnly, /Full PDF/);
   assert.match(pdfOnly, /ยังไม่ได้เชื่อมผลงานกับการแข่งขันนี้/);
+  assert.equal(pdfOnly.includes("student-project-link"), false);
   assert.equal(pdfOnly.includes('aria-label="สไลด์ถัดไป"'), false);
   assert.equal(preview(1, "explorer").includes('aria-label="สไลด์ถัดไป"'), false);
 });
@@ -179,4 +184,29 @@ test("video slide falls back to project thumbnailUrl as poster when slide.poster
     onBack() {},
   }));
   assert.match(html, /<video[^>]+poster="\/projects\/tripora\/poster\.jpg"/);
+});
+
+test("matched Hamster Nest project renders external link on full project button", () => {
+  const { kids, groups } = createDiscoveryDemo();
+  const kid = kids[0]!;
+  const group = groups.find((entry) => entry.province === kid.province)!;
+  const award = group.awards[0]!;
+  const project = { ...kid.projects[0]!, title: "Look At The Sky" };
+  const html = renderToStaticMarkup(createElement(StudentPreview, {
+    kid,
+    award,
+    competitions: [{
+      award,
+      featured: true,
+      priority: 0,
+      project,
+      slides: [],
+      presentationUrl: null,
+    }],
+    competitionId: award.id,
+    onCompetition() {},
+    onBack() {},
+  }));
+  assert.match(html, /<a class="student-project-link" href="https:\/\/www\.hamsterhub\.co\/nest\/p\/look-at-the-sky" target="_blank" rel="noopener noreferrer"/);
+  assert.match(html, /ดูโปรเจกต์เต็ม/);
 });

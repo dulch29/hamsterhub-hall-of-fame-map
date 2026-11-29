@@ -463,10 +463,17 @@
 .student-preview__empty > span { font-size: 32px; color: #edce8d; }
 .student-preview__empty p { margin: 8px 0; }
 .student-preview__footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-hairline); }
-.student-profile-link { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--surface-elevated); font-size: 14px; font-weight: 550; color: var(--ink-primary); text-decoration: none; cursor: pointer; transition: background 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out; }
-.student-profile-link > span:first-child { text-decoration: none; }
-.student-profile-link > span:nth-child(2) { font-size: 16px; line-height: 1; color: #d8be84; }
-.student-profile-link:hover { background: var(--surface-hover); border-color: rgba(230, 194, 120, 0.42); color: #ffffff; }
+.student-profile-link,
+.student-project-link { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--surface-elevated); font-size: 14px; font-weight: 550; color: var(--ink-primary); text-decoration: none; cursor: pointer; transition: background 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, transform 120ms ease-out; }
+.student-profile-link > span:first-child,
+.student-project-link > span:first-child { text-decoration: none; }
+.student-profile-link > span:nth-child(2),
+.student-project-link > span:nth-child(2) { font-size: 16px; line-height: 1; color: #d8be84; }
+.student-profile-link:hover,
+.student-project-link:hover,
+.student-project-link:focus-visible { background: var(--surface-hover); border-color: rgba(230, 194, 120, 0.42); color: #ffffff; }
+.student-project-link:active { transform: scale(0.98); }
+.student-project-link:disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
 .student-preview__footer > p { font-size: 12px; margin: 8px 0; }
 .bubble-burst { position: fixed; z-index: 20; transform: translate(-50%, -50%); pointer-events: none; }
 .bubble-burst__ring { position: absolute; inset: 0; }
@@ -591,7 +598,8 @@
   .student-preview h3 { font-size: 20px; }
   .competition-presentation h4 { font-size: 15px; }
   .student-preview__content { padding: calc(var(--portrait-size) * .25 + 10px) 18px 12px; }
-  .student-profile-link { font-size: 13px; width: 100%; justify-content: center; }
+  .student-profile-link,
+  .student-project-link { font-size: 13px; width: 100%; justify-content: center; }
   .student-preview__read-more { gap: 4px; }
   .student-preview__footer { margin-top: 6px; gap: 6px 10px; }
 }
