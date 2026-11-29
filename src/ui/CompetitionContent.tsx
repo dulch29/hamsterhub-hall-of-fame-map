@@ -82,6 +82,7 @@ function isVideoUrl(url: string) {
 
 function SlideMedia({ slide, fallbackPoster }: { slide: PresentationSlide; fallbackPoster?: string | null }) {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [videoFailed, setVideoFailed] = useState(false);
   const url = safeImageUrl(slide.url);
   if (!url || state === "error") return <div className="presentation-unavailable" role="img" aria-label={slide.alt || "สื่อนำเสนอ"}>
     <span>สื่อนำเสนอไม่พร้อมใช้งาน</span>
@@ -91,20 +92,30 @@ function SlideMedia({ slide, fallbackPoster }: { slide: PresentationSlide; fallb
 
   if (isVideo) {
     const posterUrl = safeImageUrl(slide.poster ?? fallbackPoster) ?? undefined;
-    return (
-      <video
-        key={url}
-        src={url}
-        poster={posterUrl}
-        controls
-        playsInline
-        preload="metadata"
-        className="presentation-video"
-        aria-label={slide.alt || "วิดีโอนำเสนอผลงาน"}
-        onLoadedData={() => setState("ready")}
-        onError={() => setState("error")}
-      />
-    );
+    if (!videoFailed) {
+      return (
+        <video
+          key={url}
+          src={url}
+          poster={posterUrl}
+          controls
+          playsInline
+          preload="metadata"
+          className="presentation-video"
+          aria-label={slide.alt || "วิดีโอนำเสนอผลงาน"}
+          onLoadedData={() => setState("ready")}
+          onError={() => {
+            if (posterUrl) setVideoFailed(true);
+            else setState("error");
+          }}
+        />
+      );
+    }
+    return <>
+      {state === "loading" && <span className="presentation-loading" role="status">กำลังโหลดภาพนำเสนอ…</span>}
+      <img src={posterUrl} alt={slide.alt || "ภาพนำเสนอ"} referrerPolicy="no-referrer"
+        onLoad={() => setState("ready")} onError={() => setState("error")} />
+    </>;
   }
 
   return <>

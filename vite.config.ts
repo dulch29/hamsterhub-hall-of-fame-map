@@ -6,7 +6,7 @@ import { guideMiddleware } from './server/guideMiddleware.js';
 import { hallOfFameMiddleware } from './server/hallOfFameMiddleware.js';
 
 const previewCsp =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https:; media-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'none'";
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https:; media-src 'self' https:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'none'";
 
 const localFiles: Record<string, string> = {
   'data.json': 'application/json',
