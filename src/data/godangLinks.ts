@@ -30,9 +30,12 @@ const GODANG_SLUGS: Readonly<Record<string, string>> = {
   "floodlinkกล่องสื่อสารสองทางเพื่อผู้เปราะบางในภาวะน้ำท่วม": "floodlink-987b2808",
   "floodlink": "floodlink-987b2808",
   "junkcat": "junkcat-979d0e5c",
+  "reslash": "slash-speed-prototype",
+  "roomrun": "runroom-9879a7ca",
 };
 
-export function resolveGodangProjectUrl(title: string | null | undefined): string | null {
+export function resolveGodangProjectUrl(title: string | null | undefined, projectUrl?: string | null): string | null {
+  if (projectUrl && projectUrl.startsWith(GODANG_PROJECT_BASE)) return projectUrl;
   if (!title) return null;
   const slug = GODANG_SLUGS[normalizeTitle(title)];
   return slug ? `${GODANG_PROJECT_BASE}${slug}` : null;

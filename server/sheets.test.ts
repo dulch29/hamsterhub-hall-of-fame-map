@@ -66,3 +66,28 @@ test('createHallOfFameHandler returns 503 when unconfigured, 405 for POST, and 2
   assert.equal(body.kids[0]?.id, 'stu-9');
   assert.equal(body.groups.length, 1);
 });
+
+test('sheetCsvToHallOfFame appends matching Hamster Nest projects and excludes Slash//Speed from Re//Slash', () => {
+  const csv = [
+    'kidId,nickname,province,showOnMap,awardTitle,featured,projectTitle',
+    'stu-a,น้องเอ,TH-10,TRUE,All for One,TRUE,Stories Unfold',
+    'stu-b,น้องบี,TH-11,TRUE,Asian Game Talent,TRUE,Re//Slash',
+  ].join('\n');
+
+  const result = sheetCsvToHallOfFame(csv);
+  const stuA = result.kids.find((k) => k.id === 'stu-a')!;
+  const escapeRolling = stuA.projects.find((p) => p.title === 'Escape Rolling');
+  assert.ok(escapeRolling);
+  assert.equal(escapeRolling.url, 'https://www.hamsterhub.co/nest/p/escape-rolling-fd6f2396');
+  assert.equal(stuA.featuredProject?.title, 'Stories Unfold');
+
+  const bkkGroup = result.groups.find((g) => g.province === 'TH-10')!;
+  const extraEntry = bkkGroup.competitionEntries?.find((e) => e.projectId === 'godang-escape-rolling-fd6f2396');
+  assert.ok(extraEntry);
+  assert.equal(extraEntry.featured, false);
+  assert.ok((extraEntry.slides?.length ?? 0) > 0);
+
+  const stuB = result.kids.find((k) => k.id === 'stu-b')!;
+  assert.ok(stuB.projects.some((p) => p.title === 'WHAT THE FLOOD'));
+  assert.equal(stuB.projects.some((p) => p.title.includes('SLASH//SPEED')), false);
+});

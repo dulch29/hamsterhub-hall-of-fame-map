@@ -8,6 +8,7 @@ import {
   type PresentationSlide,
 } from '../src/data/demoAwards.js';
 import { provinceNames } from '../src/geo/provinces.js';
+import { getGodangExtrasForProjectTitle } from '../src/data/godangExtras.js';
 
 export type SheetHallOfFameData = {
   kids: Kid[];
@@ -225,6 +226,65 @@ export function sheetCsvToHallOfFame(csv: string): SheetHallOfFameData {
       ...(slides.length > 0 ? { slides } : {}),
       ...(presentationUrl ? { presentationUrl } : {}),
     });
+  }
+
+  const normalizeProjectTitle = (title: string) =>
+    title.toLowerCase().replace(/[^a-z0-9\u0e00-\u0e7f]+/g, '').trim();
+
+  for (const kid of kidsMap.values()) {
+    const baseProjects = [...kid.projects];
+    const existingIds = new Set(baseProjects.map((p) => p.id));
+    const existingTitles = new Set(baseProjects.map((p) => normalizeProjectTitle(p.title)));
+
+    for (const baseProject of baseProjects) {
+      const extras = getGodangExtrasForProjectTitle(baseProject.title);
+      extras.forEach((extra, idx) => {
+        const projectId = `godang-${extra.slug}`;
+        const normTitle = normalizeProjectTitle(extra.title);
+        if (existingIds.has(projectId) || existingTitles.has(normTitle)) return;
+
+        existingIds.add(projectId);
+        existingTitles.add(normTitle);
+
+        kid.projects.push({
+          id: projectId,
+          title: extra.title,
+          thumbnailUrl: extra.thumbnailUrl,
+          shortDescription: extra.shortDescription,
+          url: `https://www.hamsterhub.co/nest/p/${extra.slug}`,
+          createdAt: '2026-10-25T00:00:00.000Z',
+        });
+
+        const awardId = `godang-${extra.slug}`;
+        if (!awardsMap.has(awardId)) {
+          awardsMap.set(awardId, {
+            id: awardId,
+            title: extra.eventTitle,
+            style: 'silver',
+          });
+        }
+
+        const extraSlides: PresentationSlide[] = extra.videoUrl
+          ? [{
+              url: extra.videoUrl,
+              alt: extra.title,
+              type: 'video',
+              ...(extra.thumbnailUrl ? { poster: extra.thumbnailUrl } : {}),
+            }]
+          : extra.thumbnailUrl
+            ? [{ url: extra.thumbnailUrl, alt: extra.title, type: 'image' }]
+            : [];
+
+        associations.push({
+          kidId: kid.id,
+          awardId,
+          featured: false,
+          priority: 10 + idx,
+          projectId,
+          ...(extraSlides.length > 0 ? { slides: extraSlides } : {}),
+        });
+      });
+    }
   }
 
   const kids = prepareKids([...kidsMap.values()]);
