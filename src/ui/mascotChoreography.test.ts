@@ -152,3 +152,48 @@ test("pickIdleBehavior and idlePoseForBehavior map idle states and selectGuidePo
     "point",
   );
 });
+
+test("selectExplainerPose respects overridePose when stationary and prioritizes traveling/startle", () => {
+  assert.equal(
+    selectExplainerPose({
+      traveling: false,
+      step: 0,
+      dx: 0,
+      dy: 0,
+      typing: false,
+      scene: "rivalry",
+      arguing: true,
+      pointing: true,
+      cardPose: "pet",
+      overridePose: "jump",
+    }),
+    "jump",
+  );
+  assert.equal(
+    selectExplainerPose({
+      traveling: true,
+      step: 0,
+      dx: 20,
+      dy: 0,
+      typing: false,
+      scene: "rivalry",
+      arguing: false,
+      overridePose: "jump",
+    }),
+    "walk1",
+  );
+  assert.equal(
+    selectExplainerPose({
+      traveling: false,
+      step: 0,
+      dx: 0,
+      dy: 0,
+      typing: false,
+      scene: "rivalry",
+      arguing: false,
+      startled: true,
+      overridePose: "jump",
+    }),
+    "startle",
+  );
+});

@@ -1,9 +1,23 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { AwardGroup } from "../data/demoAwards";
 import { provinceRecipients } from "../data/provinceRecipients";
 import { studentCompetitions } from "../data/studentCompetitions";
+import { provinceNames } from "../geo/provinces";
 import type { AwardSelection } from "../scene/ThailandMap";
-import { GUIDE_WELCOME, GUIDE_MAP_HELP, GUIDE_PRESENTATION, provinceNarration, provinceNarrationHighlights, studentNarration } from "./guideContent";
+import {
+  GUIDE_WELCOME,
+  GUIDE_MAP_HELP,
+  provinceNarrationEvent,
+  provinceNarrationHighlights,
+  studentNarrationEvent,
+} from "./guideContent";
+import {
+  renderMascotText,
+  splitEmphasis,
+  stripEmphasis,
+  type MascotEventKey,
+} from "../mascot/mascotScript";
+import { useMascotScript } from "../mascot/useMascotScript";
 import { GuideChat } from "./GuideChat";
 import { CardImage } from "./PinCard";
 import {
@@ -143,6 +157,24 @@ function renderHighlightedCaption(
   return nodes;
 }
 
+function renderIntroText(template: string) {
+  const lines = template.split("\n");
+  return lines.map((line, lineIdx) => (
+    <Fragment key={lineIdx}>
+      {lineIdx > 0 && <br />}
+      {splitEmphasis(line).map((seg, segIdx) =>
+        seg.strong ? (
+          <span key={segIdx} className="guide-chat__intro-highlight">
+            {seg.text}
+          </span>
+        ) : (
+          <Fragment key={segIdx}>{seg.text}</Fragment>
+        ),
+      )}
+    </Fragment>
+  ));
+}
+
 export function CharacterGuides({ groups, group, studentId, competitionId, student, showAll, anchor, exiting, dataset, onTarget, guidingTap, onDialogueDone, fireworkSignal: _fireworkSignal = 0 }: {
   groups: AwardGroup[]; group?: AwardGroup; studentId: string | null; competitionId: string | null;
   student?: StudentPresenterInfo | null;
@@ -211,8 +243,42 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
   const returningRef = useRef(false);
   const travelAnimRef = useRef<Animation | null>(null);
   const lastStagePosRef = useRef<{ x: number; y: number } | null>(null);
-  const text = exiting ? GUIDE_MAP_HELP : competitionId ? GUIDE_PRESENTATION
-    : studentId && group ? studentNarration(group, studentId) : group ? provinceNarration(group) : help ? GUIDE_MAP_HELP : GUIDE_WELCOME;
+  const script = useMascotScript();
+
+  const stageResolution: { event: MascotEventKey | null; text: string } = (() => {
+    if (exiting) return { event: null, text: GUIDE_MAP_HELP };
+    if (group && competitionId) {
+      const row = studentId ? provinceRecipients(group).find((item) => item.kid.id === studentId) : undefined;
+      const name = row ? (row.kid.nickname?.trim() || row.kid.displayName) : "";
+      const compEntry = studentId ? studentCompetitions(group, studentId).find((entry) => entry.award.id === competitionId) : undefined;
+      const project = compEntry?.project?.title ?? "";
+      const competition = compEntry?.award.title.trim() ?? "";
+      return {
+        event: "presentation",
+        text: stripEmphasis(renderMascotText(script.events.presentation.text, { name, project, competition })),
+      };
+    }
+    if (group && studentId) {
+      const res = studentNarrationEvent(group, studentId, script);
+      return { event: res.key, text: res.text };
+    }
+    if (group && showAll) {
+      const province = provinceNames[group.province];
+      const count = provinceRecipients(group).length;
+      return {
+        event: "viewAll",
+        text: stripEmphasis(renderMascotText(script.events.viewAll.text, { province, count })),
+      };
+    }
+    if (group) {
+      const res = provinceNarrationEvent(group, script);
+      return { event: res.key, text: res.text };
+    }
+    return { event: null, text: help ? GUIDE_MAP_HELP : GUIDE_WELCOME };
+  })();
+
+  const stageEvent = stageResolution.event;
+  const text = stageResolution.text;
   // Hold typing until the mascot fight finishes so the winner always starts speaking after taking the stage.
   const typedText = group && !exiting && fightPhase !== "done" ? "" : text;
   const typed = useTypewriter(typedText, { instant: paused || hidden });
@@ -247,12 +313,15 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
     return () => window.clearTimeout(timer);
   }, []);
 
+  const stagePoseOverride = stageEvent && script.events[stageEvent].pose !== "auto"
+    ? script.events[stageEvent].pose
+    : undefined;
   const isCardStage = Boolean(group && (studentId || competitionId) && !exiting);
   const CARD_POSES: readonly MascotPose[] = ["curious", "point", "talk", "pet"];
-  const activeCardPose = isCardStage ? CARD_POSES[cardPoseIndex] : undefined;
+  const activeCardPose = isCardStage && !stagePoseOverride ? CARD_POSES[cardPoseIndex] : undefined;
 
   useEffect(() => {
-    if (!isCardStage) {
+    if (!isCardStage || stagePoseOverride) {
       setCardPoseIndex(0);
       return;
     }
@@ -262,7 +331,7 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
       setCardPoseIndex((prev) => (prev + 1) % 4);
     }, 3600);
     return () => window.clearInterval(timer);
-  }, [isCardStage, studentId, competitionId]);
+  }, [isCardStage, stagePoseOverride, studentId, competitionId]);
 
   useLayoutEffect(() => {
     const syncViewport = () => {
@@ -337,7 +406,7 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
       lastCompletedDialogue.current = "";
       return;
     }
-    if (!typed.done || typed.text.length === 0) return;
+    if (typedText.length > 0 && (!typed.done || typed.text.length === 0)) return;
     const stage: "province" | "student" | "presentation" = competitionId ? "presentation" : studentId ? "student" : "province";
     const key = `${group.id}:${stage}:${typedText}`;
     if (lastCompletedDialogue.current === key) return;
@@ -971,8 +1040,8 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
   };
 
   const isHoverIdle = guideHovered && !pointerDown && !dragging && !wander.moving && !open && !racing && !runningToFight;
-  const guidePose = dragging
-    ? "roll"
+  const rawGuidePose = dragging
+    ? (script.events.drag.pose !== "auto" ? script.events.drag.pose : "roll")
     : selectGuidePose({
         moving: wander.moving || racing || runningToFight,
         step,
@@ -987,6 +1056,13 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
         introSpeaking: introVisible && !open && !spawning,
         idlePose: idlePoseForBehavior(idleBehavior),
       });
+  const guidePose = (!dragging && !wander.moving && !racing && !runningToFight && !startled)
+    ? (isHoverIdle && script.events.hover.pose !== "auto"
+      ? script.events.hover.pose
+      : introVisible && !open && !spawning && script.events.intro.pose !== "auto"
+        ? script.events.intro.pose
+        : rawGuidePose)
+    : rawGuidePose;
   const primaryMascot = ENABLE_ORANGE_HAMSTER ? "guide" : "explainer";
   const activeExplainerMascot = ENABLE_ORANGE_HAMSTER
     ? (fightPhase === "done" ? provinceWinner : "explainer")
@@ -1064,6 +1140,9 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
     : Math.min(typeof window !== "undefined" ? innerHeight - 96 : 600, explainerPos.y + 44);
   const explainerPointing = Boolean(group && showAll && !studentId && !competitionId && !exiting && !ENABLE_EXPLAINER_SPEECH_BUBBLE);
   const watchingCard = Boolean(group && studentId && !competitionId && !exiting);
+  const hoverPoseOverride = explainerHovered && !open && !traveling && !fighting && !runningToFight && script.events.hover.pose !== "auto"
+    ? script.events.hover.pose
+    : undefined;
   const explainerPose = selectExplainerPose({
     traveling: traveling || racing,
     step: explainerStep,
@@ -1078,6 +1157,7 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
     startled: isCardStage ? false : startled,
     watchingCard,
     cardPose: activeCardPose,
+    overridePose: hoverPoseOverride ?? stagePoseOverride,
   });
   const explainerSpriteScaleX = explainerPose === "point" && !isCardStage ? -face : face;
   const guideTalking = !wander.moving && (open || chat.loading || arguing);
@@ -1125,18 +1205,20 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
       }}
       onDragStart={(event) => event.preventDefault()}
       onClick={handleLauncherClick}>
-      {introVisible && !open && !guideOnStage && !dragging && !runningToFight && (
+      {introVisible && !open && !guideOnStage && !dragging && !runningToFight && script.events.intro.text !== "" && (
         <span className="guide-intro-bubble" aria-hidden="true">
-          หวัดดี! <span className="guide-chat__intro-highlight">ฉันคือ Hamster Guide</span>
-          <br />
-          ถามหาผลงานได้เลยนะ
+          {renderIntroText(script.events.intro.text)}
         </span>
       )}
       {isHoverIdle && !introVisible && (
         <span className="guide-hover-bubble" aria-hidden="true">
-          <span className="typing-dot" />
-          <span className="typing-dot" />
-          <span className="typing-dot" />
+          {script.events.hover.text ? script.events.hover.text : (
+            <>
+              <span className="typing-dot" />
+              <span className="typing-dot" />
+              <span className="typing-dot" />
+            </>
+          )}
         </span>
       )}
       <img src={mascotSpritePath(primaryMascot, guidePose)} alt="" draggable={false}
@@ -1197,16 +1279,20 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
         onClick={() => { setOpen((prev) => !prev); setHelp(false); }}>
         {explainerHovered && !open && !traveling && !fighting && !runningToFight && (
           <span className="guide-hover-bubble" aria-hidden="true">
-            <span className="typing-dot" />
-            <span className="typing-dot" />
-            <span className="typing-dot" />
+            {script.events.hover.text ? script.events.hover.text : (
+              <>
+                <span className="typing-dot" />
+                <span className="typing-dot" />
+                <span className="typing-dot" />
+              </>
+            )}
           </span>
         )}
         <img className="explainer__body" src={mascotSpritePath(activeExplainerMascot, explainerPose)}
           alt={activeExplainerMascot === "guide" ? "Guide แฮมสเตอร์สีส้ม" : "Explainer แฮมสเตอร์หมวกเหลือง"}
           style={{ transform: `scaleX(${explainerSpriteScaleX})` }} />
       </button>
-      {ENABLE_EXPLAINER_SPEECH_BUBBLE && (
+      {Boolean(group && !exiting && text !== "") && (
         <div className="explainer__caption" style={captionLayout.style} data-caption-placement={captionLayout.placement}><strong>{activeExplainerMascot === "guide" ? "Guide" : "Explainer"}</strong>
           {ENABLE_ORANGE_HAMSTER && activeScene === "rivalry" && (
             <span className="explainer__rivalry" data-rivalry="true" aria-hidden="true">
@@ -1216,7 +1302,7 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
             </span>
           )}
           <p aria-hidden="true" data-typing={!typed.done}>
-            {group && !studentId && !competitionId && !exiting
+            {stageEvent === "province" && group
               ? renderHighlightedCaption(typed.text, text, provinceNarrationHighlights(group))
               : typed.text}
           </p>

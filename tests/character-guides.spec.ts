@@ -89,7 +89,8 @@ for (const width of [320, 390, 1440]) {
     await expect(page.locator(".explainer")).toHaveAttribute("data-visible", "true");
     await expect(page.locator(".explainer")).toHaveAttribute("data-traveling", "false");
     await expect(page.locator(".explainer")).toHaveAttribute("data-pose", "point");
-    await expect(page.locator(".explainer__caption")).toHaveCount(0);
+    await expect(page.locator(".explainer__caption")).toBeVisible();
+    await expect(page.locator(".explainer__caption")).toContainText("เลือกคนที่สนใจได้เลย");
     await expect(page.locator(".explainer__body")).toHaveAttribute("src", /explainer-point\.png$/);
     await expect(page.locator('img[src*="guide-"]')).toHaveCount(0);
     await expect(page.locator(".province-recipients")).toBeVisible();
@@ -98,7 +99,8 @@ for (const width of [320, 390, 1440]) {
 
     await page.locator(".province-recipient").first().press("Enter");
     await expect(page.locator(".explainer")).toHaveAttribute("data-visible", "true");
-    await expect(page.locator(".explainer__caption")).toHaveCount(0);
+    await expect(page.locator(".explainer__caption")).toBeVisible();
+    await expect(page.locator(".explainer__caption")).toContainText("Mali");
     await page.screenshot({ path: test.info().outputPath(`explainer-student-${width}.png`) });
 
     await page.locator('.student-competition[data-competition-id="creative"]').press("Enter");
@@ -349,7 +351,8 @@ for (const width of [1024, 1440]) {
 
     await page.getByRole("button", { name: "Mock Mali", exact: true }).click();
     await expect(page.locator(".province-recipients")).toBeVisible();
-    await expect(page.locator(".explainer__caption")).toHaveCount(0);
+    await expect(page.locator(".explainer__caption")).toBeVisible();
+    await expect(page.locator(".explainer__caption")).toContainText("เลือกคนที่สนใจได้เลย");
     await expect(page.locator(".explainer")).toHaveAttribute("data-pose", "point");
     await page.waitForTimeout(950);
 
@@ -393,7 +396,8 @@ test("local fixture renders all 4 building tiers, pointing hamster, and building
   await expect(bangkokPin.locator(".building-label__count")).toBeAttached();
   await page.waitForTimeout(950);
   await expect(page.locator(".explainer")).toHaveAttribute("data-pose", "point");
-  await expect(page.locator(".explainer__caption")).toHaveCount(0);
+  await expect(page.locator(".explainer__caption")).toBeVisible();
+  await expect(page.locator(".explainer__caption")).toContainText("เลือกคนที่สนใจได้เลย");
   const stageBox = (await page.locator(".explainer").boundingBox())!;
   await page.screenshot({ path: test.info().outputPath("local-bangkok-point.png") });
 

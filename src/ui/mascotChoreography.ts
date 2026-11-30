@@ -91,12 +91,14 @@ export function selectExplainerPose(options: {
   startled?: boolean;
   watchingCard?: boolean;
   cardPose?: MascotPose;
+  overridePose?: MascotPose;
 }): MascotPose {
   if (options.startled) return "startle";
   if (options.jumping) return "jump";
   if (options.traveling) {
     return options.step % 2 === 0 ? "walk1" : "walk2";
   }
+  if (options.overridePose) return options.overridePose;
   if (options.cardPose) return options.cardPose;
   if (options.pointing) return "point";
   if (options.watchingCard) return "curious";
