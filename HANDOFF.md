@@ -1,8 +1,15 @@
 # Development handoff
 
-Updated: 2026-11-21. Workspace: `D:\Projects\Hamsterhub\Map Project Showcase`.
+Updated: 2026-12-01. Workspace: `D:\Projects\Hamsterhub\Map Project Showcase`.
 
-## Current checkpoint: Mascot Phases 2–3, CSP, Accessibility & Release Ready
+## Current checkpoint: Hamster Studio — Task 051
+
+2026-12-01. Implemented Hamster Studio (`?studio=mascot`) on `codex/hamster-studio` (base `a3c72c6`). Non-technical editors can customize Thai text, variables, and pose overrides for all 10 mascot events, preview drafts on the map (`/?mascotDraft=1`), download JSON, or commit `public/mascot-script.json` to GitHub via `/api/mascot-script` protected by `STUDIO_PASSWORD`. Stage speech bubbles (`.explainer__caption`) are now visible by default when event text is non-empty.
+
+- **Checks:** `npm run typecheck`, `npm run typecheck:browser`, `npm test` (**179/179**), `npm run build` (lazy `MascotStudio` chunk), and `tests/mascot-studio.spec.ts` (**2/2** with `GOOGLE_SHEET_CSV_URL='disabled'`) all pass. `tests/character-guides.spec.ts` has a pre-existing selector mismatch (`"Mock Mali"` vs `"Bangkok (1)"`) on `main`.
+- **Next action:** User configures `STUDIO_PASSWORD`, `GITHUB_TOKEN`, `GITHUB_REPO`, and `GITHUB_BRANCH=main` in Vercel/local env and merges `codex/hamster-studio` to `main`. See [Task 051](Docs/agents/tasks/051-hamster-studio.md).
+
+## Previous checkpoint: Mascot Phases 2–3, CSP, Accessibility & Release Ready
 
 2026-11-21. Completed Milestones 1–4 across Mascot Phases 2 & 3, plain-map control/narration removal, strict Content-Security-Policy, WCAG AA contrast, responsive/landscape/keyboard polish, and full verification. Full record: [coverage ledger](Docs/08-polish/coverage-ledger.md).
 

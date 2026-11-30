@@ -90,6 +90,12 @@ coordinator. Publish through main, retain approved review records/media and
 fictional-only Gemini catalogs. This supersedes historical no-deployment scope
 for this review release only; production member integration remains separate.
 
+The user next authorizes [Task 051](Docs/agents/tasks/051-hamster-studio.md):
+build Hamster Studio (`?studio=mascot`) so non-technical editors can customize
+Hamster text and pose overrides per event and commit `public/mascot-script.json`
+to GitHub behind `STUDIO_PASSWORD`. Codex is sole writer on `codex/hamster-studio`,
+base `a3c72c6`. No push or deployment is assigned.
+
 Use the [multi-agent plan](Docs/agents/multi-agent.md) for delegation and the [context protocol](Docs/agents/context.md) for task packets and handoffs.
 
 For an actual Claude Code review conversation from Codex, use the [CLI communication guide](Docs/agents/cli-communication.md). The bridge records task/context snapshots, replies, and a resumable session ID; its Claude tool set is empty.
