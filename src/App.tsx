@@ -9,9 +9,18 @@ import "./ui/PinCard.css";
 import { MapBoundary } from "./ui/MapBoundary";
 import { MapPreview } from "./ui/MapPreview";
 const ThailandMap = lazy(() => import("./scene/ThailandMap"));
+const MascotStudio = lazy(() => import("./studio/MascotStudio"));
 type Mode = "starter" | "spread" | "dense" | "group" | "edges";
 export default function App() {
-  return new URLSearchParams(window.location.search).get("view") === "explorer"
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("studio") === "mascot") {
+    return (
+      <Suspense fallback={null}>
+        <MascotStudio />
+      </Suspense>
+    );
+  }
+  return params.get("view") === "explorer"
     ? <Explorer />
     : <MapPreview />;
 }
