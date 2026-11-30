@@ -572,13 +572,8 @@
   .map-preview:has(.province-recipients):not(:has(.student-preview)) .province-recipients { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); max-height: 58dvh; }
   .map-preview:has(.province-recipients, .student-preview, .guide-panel) .credits-link { opacity: 0; pointer-events: none; }
   .student-preview__name {
-    background: rgba(13, 27, 48, 0.9);
-    border: 1px solid var(--border-hairline);
-    border-radius: 12px;
-    padding: 6px 14px;
     width: fit-content;
     max-width: calc(100% - 24px);
-    box-shadow: 0 4px 14px rgba(3, 10, 22, 0.45);
   }
   .student-preview__content { padding: calc(var(--portrait-size) * .25 + 16px) 18px 14px; }
   .discovery-back { top: 12px; right: 14px; }
