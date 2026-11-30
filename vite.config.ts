@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { guideMiddleware } from './server/guideMiddleware.js';
 import { hallOfFameMiddleware } from './server/hallOfFameMiddleware.js';
+import { mascotScriptMiddleware } from './server/mascotScriptMiddleware.js';
 
 const previewCsp =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https:; media-src 'self' https:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'none'";
@@ -27,6 +28,12 @@ export default defineConfig(({ mode }) => {
   const hallOfFame = hallOfFameMiddleware({
     GOOGLE_SHEET_CSV_URL: process.env.GOOGLE_SHEET_CSV_URL ?? loaded.GOOGLE_SHEET_CSV_URL,
   });
+  const mascotScript = mascotScriptMiddleware({
+    GITHUB_TOKEN: process.env.GITHUB_TOKEN ?? loaded.GITHUB_TOKEN,
+    GITHUB_REPO: process.env.GITHUB_REPO ?? loaded.GITHUB_REPO,
+    GITHUB_BRANCH: process.env.GITHUB_BRANCH ?? loaded.GITHUB_BRANCH,
+    STUDIO_PASSWORD: process.env.STUDIO_PASSWORD ?? loaded.STUDIO_PASSWORD,
+  });
   return {
   build: { assetsInlineLimit: 0 },
   plugins: [react(), {
@@ -43,10 +50,12 @@ export default defineConfig(({ mode }) => {
       });
       server.middlewares.use('/api/guide', (request, response) => { void guide(request, response); });
       server.middlewares.use('/api/hall-of-fame', (request, response) => { void hallOfFame(request, response); });
+      server.middlewares.use('/api/mascot-script', (request, response) => { void mascotScript(request, response); });
     },
     configureServer(server) {
       server.middlewares.use('/api/guide', (request, response) => { void guide(request, response); });
       server.middlewares.use('/api/hall-of-fame', (request, response) => { void hallOfFame(request, response); });
+      server.middlewares.use('/api/mascot-script', (request, response) => { void mascotScript(request, response); });
       server.middlewares.use((request, response, next) => {
         let path: string;
         try { path = decodeURIComponent(request.url?.split('?')[0] ?? ''); }

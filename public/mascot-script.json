@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "events": {
+    "intro": {
+      "text": "หวัดดี! **ฉันคือ Hamster Guide**\nถามหาผลงานได้เลยนะ",
+      "pose": "auto"
+    },
+    "hover": {
+      "text": "",
+      "pose": "auto"
+    },
+    "drag": {
+      "text": "",
+      "pose": "auto"
+    },
+    "province": {
+      "text": "{province} มีน้องที่ได้รับรางวัลถึง {count} คนเลยนะ!\nเลือกคนที่สนใจได้เลย",
+      "pose": "auto"
+    },
+    "provinceEmpty": {
+      "text": "{province} ยังไม่มีข้อมูลผู้ได้รับรางวัล",
+      "pose": "auto"
+    },
+    "viewAll": {
+      "text": "เลือกคนที่สนใจได้เลย",
+      "pose": "auto"
+    },
+    "student": {
+      "text": "นี่คือ {name}! เจ้าของผลงาน \"{project}\"",
+      "pose": "auto"
+    },
+    "studentCompetition": {
+      "text": "นี่คือ {name}! จากรายการ {competition}",
+      "pose": "auto"
+    },
+    "studentNoWork": {
+      "text": "นี่คือ {name}! เลือกดูผลงานได้เลย",
+      "pose": "auto"
+    },
+    "presentation": {
+      "text": "เลื่อนดูสไลด์หรือเปิด PDF ได้เลย",
+      "pose": "auto"
+    }
+  }
+}
