@@ -542,18 +542,56 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
         const safeRight = targetBounds && targetBounds.left > 210 ? Math.max(180, targetBounds.left - 16) : innerWidth - 16;
         const maxWidth = Math.min(340, Math.max(180, safeRight - safeLeft));
         const hamsterCenterX = asideX + 60;
-        const absLeft = Math.max(safeLeft, Math.min(safeRight - maxWidth, hamsterCenterX - maxWidth / 2));
-        const captionLeft = Math.round(absLeft - asideX);
-        const tailLeft = Math.round(Math.max(16, Math.min(maxWidth - 26, hamsterCenterX - absLeft - 5)));
         const placement = asideY < 136 ? "below" : "above";
-        setCaptionLayout({
-          placement,
-          style: {
-            "--caption-left": `${captionLeft}px`,
-            "--caption-max-width": `${Math.round(maxWidth)}px`,
-            "--caption-tail-left": `${tailLeft}px`,
-          } as CSSProperties,
-        });
+        if (hamsterCenterX + maxWidth / 2 > safeRight) {
+          const absRight = Math.min(safeRight, asideX + 120);
+          const captionRight = Math.round(asideX + 120 - absRight);
+          const tailRight = Math.round(Math.max(16, Math.min(120, absRight - hamsterCenterX - 5)));
+          setCaptionLayout({
+            placement,
+            style: {
+              "--caption-left": "auto",
+              "--caption-right": `${captionRight}px`,
+              "--caption-transform": "none",
+              "--caption-max-width": `${Math.round(maxWidth)}px`,
+              "--caption-tail-left": "auto",
+              "--caption-tail-right": `${tailRight}px`,
+              "--caption-tail-transform": "rotate(45deg)",
+              "--caption-tail-transform-below": "rotate(225deg)",
+            } as CSSProperties,
+          });
+        } else if (hamsterCenterX - maxWidth / 2 < safeLeft) {
+          const absLeft = Math.max(safeLeft, asideX);
+          const captionLeft = Math.round(absLeft - asideX);
+          const tailLeft = Math.round(Math.max(16, Math.min(120, hamsterCenterX - absLeft - 5)));
+          setCaptionLayout({
+            placement,
+            style: {
+              "--caption-left": `${captionLeft}px`,
+              "--caption-right": "auto",
+              "--caption-transform": "none",
+              "--caption-max-width": `${Math.round(maxWidth)}px`,
+              "--caption-tail-left": `${tailLeft}px`,
+              "--caption-tail-right": "auto",
+              "--caption-tail-transform": "rotate(45deg)",
+              "--caption-tail-transform-below": "rotate(225deg)",
+            } as CSSProperties,
+          });
+        } else {
+          setCaptionLayout({
+            placement,
+            style: {
+              "--caption-left": "50%",
+              "--caption-right": "auto",
+              "--caption-transform": "translateX(-50%)",
+              "--caption-max-width": `${Math.round(maxWidth)}px`,
+              "--caption-tail-left": "50%",
+              "--caption-tail-right": "auto",
+              "--caption-tail-transform": "translateX(-50%) rotate(45deg)",
+              "--caption-tail-transform-below": "translateX(-50%) rotate(225deg)",
+            } as CSSProperties,
+          });
+        }
       } else {
         setCaptionLayout({ placement: "above", style: undefined });
       }

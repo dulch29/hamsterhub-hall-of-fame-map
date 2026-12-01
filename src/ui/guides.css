@@ -326,10 +326,10 @@
 .explainer[data-pose=startle] .explainer__body,
 .explainer[data-startled=true] .explainer__body { scale: 1.12; }
 .explainer[data-traveling=true] .explainer__body { animation: hamster-bob 340ms ease-in-out infinite; }
-.explainer__caption { position: absolute; bottom: calc(100% + 10px); left: var(--caption-left, -16px); width: max-content; min-width: 148px; max-width: var(--caption-max-width, min(260px, calc(100vw - 32px))); padding: 10px 14px; border-radius: 12px; background: #0d1b30f5; border: 1px solid rgba(186, 214, 240, 0.22); box-shadow: 0 6px 18px rgba(3, 10, 22, 0.36); color: #f1f5f9; }
-.explainer__caption::after { content: ""; position: absolute; bottom: -6px; left: var(--caption-tail-left, 56px); width: 10px; height: 10px; background: #0d1b30f5; border-right: 1px solid rgba(186, 214, 240, 0.22); border-bottom: 1px solid rgba(186, 214, 240, 0.22); transform: rotate(45deg); }
+.explainer__caption { position: absolute; bottom: calc(100% + 10px); left: var(--caption-left, 50%); right: var(--caption-right, auto); transform: var(--caption-transform, translateX(-50%)); width: max-content; min-width: 148px; max-width: var(--caption-max-width, min(260px, calc(100vw - 32px))); padding: 10px 14px; border-radius: 12px; background: #0d1b30f5; border: 1px solid rgba(186, 214, 240, 0.22); box-shadow: 0 6px 18px rgba(3, 10, 22, 0.36); color: #f1f5f9; }
+.explainer__caption::after { content: ""; position: absolute; bottom: -6px; left: var(--caption-tail-left, 50%); right: var(--caption-tail-right, auto); width: 10px; height: 10px; background: #0d1b30f5; border-right: 1px solid rgba(186, 214, 240, 0.22); border-bottom: 1px solid rgba(186, 214, 240, 0.22); transform: var(--caption-tail-transform, translateX(-50%) rotate(45deg)); }
 .explainer__caption[data-caption-placement="below"] { top: calc(100% + 10px); bottom: auto; }
-.explainer__caption[data-caption-placement="below"]::after { top: -6px; bottom: auto; transform: rotate(225deg); }
+.explainer__caption[data-caption-placement="below"]::after { top: -6px; bottom: auto; transform: var(--caption-tail-transform-below, translateX(-50%) rotate(225deg)); }
 .explainer__caption strong { display: none; }
 .explainer__caption p { margin: 0; font-size: 13px; line-height: 1.65; color: #f1f5f9; white-space: pre-line; overflow-wrap: break-word; word-break: normal; text-wrap: pretty; }
 .explainer__hl-province { color: #67e8f9; font-weight: 700; }
@@ -415,7 +415,7 @@
   .mascot-fight { width: 132px; height: 110px; }
   .mascot-loser { width: 48px; height: 48px; }
   .explainer { width: 56px; height: 64px; }
-  .explainer__caption { left: 62px; bottom: auto; top: 0; width: min(244px, calc(100vw - 88px)); min-width: 0; padding: 10px 12px; }
+  .explainer__caption { left: 62px; right: auto; transform: none; bottom: auto; top: 0; width: min(244px, calc(100vw - 88px)); min-width: 0; padding: 10px 12px; }
   .explainer__caption::after { display: none; }
   .explainer__caption strong { font-size: 11px; margin-bottom: 2px; }
   .explainer__caption p { font-size: 12px; line-height: 1.55; }
@@ -433,7 +433,7 @@
   .guide-launcher img { width: 52px; height: 58px; }
   .map-preview:has(.student-preview) .guide-launcher { top: 64px; right: 12px; bottom: auto; left: auto; }
   .explainer { width: 64px; height: 74px; }
-  .explainer__caption { left: 72px; bottom: auto; top: 0; width: min(210px, calc(100vw - 110px)); padding: 8px 12px; }
+  .explainer__caption { left: 72px; right: auto; transform: none; bottom: auto; top: 0; width: min(210px, calc(100vw - 110px)); padding: 8px 12px; }
   .explainer__rivalry { display: none; }
   .student-presenter { width: 64px; height: 72px; }
   .student-presenter__speech { bottom: auto; top: 0; left: 72px; transform: none; max-width: min(190px, calc(100vw - 120px)); padding: 6px 10px; font-size: 10px; text-align: left; }

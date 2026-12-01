@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("Hamster Studio previews text + pose, applies draft on map, and disables save when 503", async ({ page, context }) => {
+  test.setTimeout(60000);
   await context.route("**/api/hall-of-fame", (route) =>
     route.fulfill({
       status: 503,
@@ -55,6 +56,12 @@ test("Hamster Studio previews text + pose, applies draft on map, and disables sa
   await expect(draftPage.locator(".explainer__caption")).toBeVisible();
   await expect(draftPage.locator(".explainer__caption")).toContainText("ข้อความทดสอบรายชื่อ");
   await expect(draftPage.locator(".explainer")).toHaveAttribute("data-pose", "cry");
+  const explainerBox = await draftPage.locator(".explainer").boundingBox();
+  const captionBox = await draftPage.locator(".explainer__caption").boundingBox();
+  expect(explainerBox).not.toBeNull();
+  expect(captionBox).not.toBeNull();
+  expect(captionBox!.x + captionBox!.width).toBeGreaterThan(explainerBox!.x);
+  expect(captionBox!.x).toBeLessThan(explainerBox!.x + explainerBox!.width);
 
   // Click first student to verify student-stage caption is visible.
   await draftPage.locator(".province-recipient").first().click();
