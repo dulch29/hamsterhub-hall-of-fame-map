@@ -1,4 +1,4 @@
-import { MASCOT_POSES, type MascotPose } from "../ui/mascotSprites";
+import { MASCOT_POSES, type MascotPose } from "../ui/mascotSprites.js";
 
 export type MascotEventKey =
   | "intro"

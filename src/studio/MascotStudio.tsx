@@ -173,6 +173,13 @@ export default function MascotStudio() {
             tone: "warn",
             message: "ยังไม่ได้ตั้งค่าการบันทึก — ใช้ปุ่มดาวน์โหลด JSON แทน",
           });
+        } else {
+          if (!active) return;
+          setServerConfigured(false);
+          setFeedback({
+            tone: "error",
+            message: `เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ (HTTP ${res.status}) — กรุณารีเฟรชหรือตรวจสอบการตั้งค่า GitHub`,
+          });
         }
       } catch {
         if (!active) return;
