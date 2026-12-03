@@ -49,8 +49,6 @@ export function mascotScriptMiddleware(env: Record<string, string | undefined>) 
     response.on('close', abort);
     try {
       const host = request.headers.host ?? '127.0.0.1';
-      const queryIdx = request.url?.indexOf('?') ?? -1;
-      const query = queryIdx >= 0 ? request.url!.slice(queryIdx) : '';
       const headers = new Headers();
       for (const [key, value] of Object.entries(request.headers)) {
         if (Array.isArray(value)) value.forEach((part) => headers.append(key, part));
@@ -73,7 +71,7 @@ export function mascotScriptMiddleware(env: Record<string, string | undefined>) 
         }
       }
 
-      const result = await handle(new Request(`http://${host}/api/mascot-script${query}`, {
+      const result = await handle(new Request(`http://${host}/api/mascot-script`, {
         method: request.method,
         headers,
         body: body as BodyInit | undefined,

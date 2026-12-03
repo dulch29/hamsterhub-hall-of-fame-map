@@ -151,7 +151,7 @@ export default function MascotStudio() {
 
     async function load() {
       try {
-        const res = await fetch("/api/mascot-script?fresh=1", {
+        const res = await fetch("/api/mascot-script", {
           cache: "no-store",
           signal: controller.signal,
         });
@@ -178,7 +178,7 @@ export default function MascotStudio() {
           setServerConfigured(false);
           setFeedback({
             tone: "error",
-            message: `เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ (HTTP ${res.status}) — กรุณารีเฟรชหรือตรวจสอบการตั้งค่า MongoDB`,
+            message: `เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ (HTTP ${res.status}) — กรุณารีเฟรชหรือตรวจสอบการตั้งค่า GitHub`,
           });
         }
       } catch {
@@ -307,7 +307,7 @@ export default function MascotStudio() {
         setSavedScript(cloneScript(script));
         setFeedback({
           tone: "success",
-          message: "บันทึกแล้ว! ข้อมูลอัปเดตลง MongoDB เรียบร้อย",
+          message: "บันทึกแล้ว เว็บจริงจะอัปเดตภายใน ~2 นาที",
         });
       } else if (res.status === 401) {
         setFeedback({ tone: "error", message: "รหัสผ่านไม่ถูกต้อง" });
