@@ -111,8 +111,8 @@ export const DEFAULT_MASCOT_SCRIPT: MascotScript = {
   version: 1,
   events: {
     intro: {
-      text: "หวัดดี! **ฉันคือ Hamster Guide**\nถามหาผลงานได้เลยนะ",
-      pose: "auto",
+      text: "หวัดดีจ้า! **น้อง Hammy มาอวดผลงานเพื่อนๆ**",
+      pose: "talk",
     },
     hover: {
       text: "",

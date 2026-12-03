@@ -30,7 +30,7 @@ test("normalizeMascotScript handles invalid pose, long text, unknown keys, and p
   assert.equal(result.errors.length, 2);
   assert.equal(result.script.version, 1);
   assert.equal(result.script.events.intro.text.length, MASCOT_TEXT_MAX_LENGTH);
-  assert.equal(result.script.events.intro.pose, "auto");
+  assert.equal(result.script.events.intro.pose, "talk");
   assert.equal(result.script.events.drag.text, "");
   assert.equal(result.script.events.drag.pose, "jump");
   assert.equal("unknownEvent" in result.script.events, false);
