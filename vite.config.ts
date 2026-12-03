@@ -29,9 +29,9 @@ export default defineConfig(({ mode }) => {
     GOOGLE_SHEET_CSV_URL: process.env.GOOGLE_SHEET_CSV_URL ?? loaded.GOOGLE_SHEET_CSV_URL,
   });
   const mascotScript = mascotScriptMiddleware({
-    GITHUB_TOKEN: process.env.GITHUB_TOKEN ?? loaded.GITHUB_TOKEN,
-    GITHUB_REPO: process.env.GITHUB_REPO ?? loaded.GITHUB_REPO,
-    GITHUB_BRANCH: process.env.GITHUB_BRANCH ?? loaded.GITHUB_BRANCH,
+    MONGODB_URI: process.env.MONGODB_URI ?? loaded.MONGODB_URI,
+    MONGODB_DB: process.env.MONGODB_DB ?? loaded.MONGODB_DB,
+    MONGODB_COLLECTION: process.env.MONGODB_COLLECTION ?? loaded.MONGODB_COLLECTION,
     STUDIO_PASSWORD: process.env.STUDIO_PASSWORD ?? loaded.STUDIO_PASSWORD,
   });
   return {
