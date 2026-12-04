@@ -1,20 +1,25 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { normalizeMascotScript } from '../src/mascot/mascotScript.js';
+import {
+  DEFAULT_MASCOT_SCRIPT,
+  normalizeMascotScript,
+  type MascotScript,
+} from '../src/mascot/mascotScript.js';
 
-const FILE_PATH = 'public/mascot-script.json';
-const GITHUB_API_BASE = 'https://api.github.com';
 const MAX_BODY_BYTES = 64 * 1024;
-const REPO_PATTERN = /^[\w.-]+\/[\w.-]+$/;
-const BRANCH_PATTERN = /^[\w./-]+$/;
+const DEFAULT_CACHE_TTL_MS = 5 * 60_000;
+const DEFAULT_API_URL = 'https://public.api.hamsterquest.com';
+const DEFAULT_DATA_KEY = 'mascot-script';
+const DATA_KEY_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+const CDN_CACHE_CONTROL = 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600';
 
-const headers = {
+const noStoreHeaders = {
   'Content-Type': 'application/json; charset=utf-8',
   'Cache-Control': 'no-store',
   'X-Content-Type-Options': 'nosniff',
 };
 
 const error = (status: number, code: string, extra?: Record<string, unknown>) =>
-  Response.json({ error: { code, ...extra } }, { status, headers });
+  Response.json({ error: { code, ...extra } }, { status, headers: noStoreHeaders });
 
 function sha256Digest(value: string): Buffer {
   return createHash('sha256').update(value, 'utf8').digest();
@@ -28,76 +33,139 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function resolveGitHubConfig(env: Record<string, string | undefined>) {
-  const token = env.GITHUB_TOKEN?.trim() || '';
-  const repo = env.GITHUB_REPO?.trim() || '';
-  const rawBranch = env.GITHUB_BRANCH?.trim() || 'main';
-  const branch = BRANCH_PATTERN.test(rawBranch) ? rawBranch : '';
-  const password = env.STUDIO_PASSWORD ?? '';
-  if (!token || !repo || !REPO_PATTERN.test(repo) || !branch) {
+function normalizeApiUrl(raw: string | undefined): string | null {
+  const value = raw?.trim() || DEFAULT_API_URL;
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'https:') return url.origin + url.pathname.replace(/\/+$/, '');
+    if (url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) {
+      return url.origin + url.pathname.replace(/\/+$/, '');
+    }
+    return null;
+  } catch {
     return null;
   }
-  return { token, repo, branch, password };
 }
 
-function githubHeaders(token: string): Record<string, string> {
-  return {
-    Authorization: `Bearer ${token}`,
-    Accept: 'application/vnd.github+json',
-    'X-GitHub-Api-Version': '2022-11-28',
-    'User-Agent': 'hamster-studio',
-  };
+function resolveApiConfig(env: Record<string, string | undefined>) {
+  const apiKey = env.HAMSTER_API_KEY?.trim() || '';
+  const apiUrl = normalizeApiUrl(env.HAMSTER_API_URL);
+  const dataKey = env.HAMSTER_API_DATA_KEY?.trim() || DEFAULT_DATA_KEY;
+  const password = env.STUDIO_PASSWORD ?? '';
+  if (!apiKey || !apiUrl || !DATA_KEY_PATTERN.test(dataKey)) {
+    return null;
+  }
+  return { apiKey, apiUrl, dataKey, password };
 }
 
 export function createMascotScriptHandler(options: {
   fetch?: typeof fetch;
   env?: Record<string, string | undefined>;
   timeoutMs?: number;
+  cacheTtlMs?: number;
   authDelayMs?: number;
 } = {}) {
+  const cacheTtlMs = options.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS;
+  let cache: { script: MascotScript; sha: string; expiresAt: number } | null = null;
+  let inflightRead: Promise<{ script: MascotScript; sha: string }> | null = null;
+
   return async (request: Request): Promise<Response> => {
     if (!['GET', 'PUT'].includes(request.method)) {
-      return new Response(null, { status: 405, headers: { ...headers, Allow: 'GET, PUT' } });
+      return new Response(null, { status: 405, headers: { ...noStoreHeaders, Allow: 'GET, PUT' } });
     }
     if (request.headers.get('sec-fetch-site') === 'cross-site') {
       return error(403, 'ORIGIN');
     }
 
     const env = options.env ?? process.env;
-    const config = resolveGitHubConfig(env);
+    const config = resolveApiConfig(env);
     if (!config) {
       return error(503, 'NOT_CONFIGURED');
     }
 
     const fetcher = options.fetch ?? fetch;
     const timeoutMs = options.timeoutMs ?? 10_000;
+    const endpoint = `${config.apiUrl}/data/${encodeURIComponent(config.dataKey)}`;
 
-    if (request.method === 'GET') {
+    const readRemote = async (): Promise<{ script: MascotScript; sha: string }> => {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const url = `${GITHUB_API_BASE}/repos/${config.repo}/contents/${FILE_PATH}?ref=${encodeURIComponent(config.branch)}`;
-        const response = await fetcher(url, {
+        const response = await fetcher(endpoint, {
           method: 'GET',
-          headers: githubHeaders(config.token),
+          headers: { 'x-api-key': config.apiKey },
           signal: controller.signal,
         });
+        if (response.status === 404) {
+          await response.body?.cancel();
+          return { script: DEFAULT_MASCOT_SCRIPT, sha: '0' };
+        }
         if (!response.ok) {
           await response.body?.cancel();
-          return error(502, 'UPSTREAM');
+          throw new Error(`UPSTREAM_${response.status}`);
         }
-        const json = (await response.json()) as { content?: unknown; sha?: unknown };
-        if (typeof json.content !== 'string' || typeof json.sha !== 'string') {
-          return error(502, 'UPSTREAM');
-        }
-        const decoded = Buffer.from(json.content.replace(/\n/g, ''), 'base64').toString('utf8');
-        const parsed: unknown = JSON.parse(decoded);
-        const { script } = normalizeMascotScript(parsed);
-        return Response.json({ script, sha: json.sha }, { status: 200, headers });
-      } catch {
-        return error(502, 'UPSTREAM');
+        const parsed: unknown = await response.json();
+        const sha = response.headers.get('x-version')?.trim() || '1';
+        return {
+          script: normalizeMascotScript(parsed).script,
+          sha,
+        };
       } finally {
         clearTimeout(timer);
+      }
+    };
+
+    if (request.method === 'GET') {
+      let fresh = false;
+      try {
+        fresh = new URL(request.url).searchParams.get('fresh') === '1';
+      } catch {
+        fresh = false;
+      }
+
+      if (!fresh && cache && Date.now() < cache.expiresAt) {
+        return Response.json(
+          { script: cache.script, sha: cache.sha },
+          {
+            status: 200,
+            headers: {
+              ...noStoreHeaders,
+              'Cache-Control': CDN_CACHE_CONTROL,
+              'X-Mascot-Cache': 'HIT',
+            },
+          },
+        );
+      }
+
+      try {
+        let result: { script: MascotScript; sha: string };
+        if (!fresh) {
+          if (!inflightRead) {
+            inflightRead = readRemote().finally(() => {
+              inflightRead = null;
+            });
+          }
+          result = await inflightRead;
+        } else {
+          result = await readRemote();
+        }
+
+        cache = {
+          script: result.script,
+          sha: result.sha,
+          expiresAt: Date.now() + cacheTtlMs,
+        };
+
+        return Response.json(result, {
+          status: 200,
+          headers: {
+            ...noStoreHeaders,
+            'Cache-Control': fresh ? 'no-store' : CDN_CACHE_CONTROL,
+            'X-Mascot-Cache': fresh ? 'BYPASS' : 'MISS',
+          },
+        });
+      } catch {
+        return error(502, 'UPSTREAM');
       }
     }
 
@@ -156,41 +224,63 @@ export function createMascotScriptHandler(options: {
       return error(400, 'INVALID', { details: errors });
     }
 
-    const encodedContent = Buffer.from(JSON.stringify(script, null, 2) + '\n', 'utf8').toString('base64');
+    const expectedSha = body.sha.trim();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const url = `${GITHUB_API_BASE}/repos/${config.repo}/contents/${FILE_PATH}`;
-      const response = await fetcher(url, {
+      const currentRes = await fetcher(endpoint, {
+        method: 'GET',
+        headers: { 'x-api-key': config.apiKey },
+        signal: controller.signal,
+      });
+      let currentSha: string;
+      if (currentRes.status === 404) {
+        await currentRes.body?.cancel();
+        currentSha = '0';
+      } else if (!currentRes.ok) {
+        await currentRes.body?.cancel();
+        return error(502, 'UPSTREAM');
+      } else {
+        await currentRes.body?.cancel();
+        currentSha = currentRes.headers.get('x-version')?.trim() || '1';
+      }
+
+      if (currentSha !== expectedSha) {
+        cache = null;
+        return error(409, 'CONFLICT');
+      }
+
+      const putRes = await fetcher(endpoint, {
         method: 'PUT',
         headers: {
-          ...githubHeaders(config.token),
+          'x-api-key': config.apiKey,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          message: 'chore(mascot): update hamster script via studio',
-          content: encodedContent,
-          sha: body.sha.trim(),
-          branch: config.branch,
-        }),
+        body: JSON.stringify(script),
         signal: controller.signal,
       });
 
-      if (response.status === 409 || response.status === 422) {
-        await response.body?.cancel();
+      if (putRes.status === 409) {
+        await putRes.body?.cancel();
+        cache = null;
         return error(409, 'CONFLICT');
       }
-      if (!response.ok) {
-        await response.body?.cancel();
+      if (!putRes.ok) {
+        await putRes.body?.cancel();
         return error(502, 'UPSTREAM');
       }
 
-      const json = (await response.json()) as { content?: { sha?: unknown } };
-      const nextSha = json.content?.sha;
-      if (typeof nextSha !== 'string') {
-        return error(502, 'UPSTREAM');
-      }
-      return Response.json({ sha: nextSha }, { status: 200, headers });
+      await putRes.body?.cancel();
+      const parsedNum = Number.parseInt(currentSha, 10);
+      const fallbackNextSha = Number.isFinite(parsedNum) ? String(parsedNum + 1) : String(Date.now());
+      const nextSha = putRes.headers.get('x-version')?.trim() || fallbackNextSha;
+
+      cache = {
+        script,
+        sha: nextSha,
+        expiresAt: Date.now() + cacheTtlMs,
+      };
+      return Response.json({ sha: nextSha }, { status: 200, headers: noStoreHeaders });
     } catch {
       return error(502, 'UPSTREAM');
     } finally {
