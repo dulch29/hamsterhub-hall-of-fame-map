@@ -21,6 +21,9 @@ const localFiles: Record<string, string> = {
 export default defineConfig(({ mode }) => {
   const loaded = loadEnv(mode, process.cwd(), '');
   const guide = guideMiddleware({
+    AI_API_KEY: process.env.AI_API_KEY ?? loaded.AI_API_KEY,
+    AI_API_URL: process.env.AI_API_URL ?? loaded.AI_API_URL,
+    AI_MODEL: process.env.AI_MODEL ?? loaded.AI_MODEL,
     GEMINI_API_KEY: process.env.GEMINI_API_KEY ?? loaded.GEMINI_API_KEY,
     GEMINI_MODEL: process.env.GEMINI_MODEL ?? loaded.GEMINI_MODEL,
     GOOGLE_SHEET_CSV_URL: process.env.GOOGLE_SHEET_CSV_URL ?? loaded.GOOGLE_SHEET_CSV_URL,

@@ -84,3 +84,54 @@ test('Guide aborts slow requests and bounds provider concurrency and per-instanc
   for (let i = 0; i < 8; i++) assert.equal((await handle(request())).status, 200);
   assert.equal((await handle(request())).status, 429);
 });
+
+test('Guide supports OpenAI-compatible provider (MaxPlus gpt-6-luna) and takes precedence over Gemini', async () => {
+  let calls = 0;
+  const handle = createGuideHandler({
+    env: { AI_API_KEY: 'sk-luna-test', GEMINI_API_KEY: 'unused-gemini-key' },
+    fetch: async (url, options) => {
+      calls++;
+      assert.equal(String(url), 'https://api.maxplus-ai.cc/gpt-luna/v1/chat/completions');
+      assert.equal(new Headers(options?.headers).get('authorization'), 'Bearer sk-luna-test');
+      const body = JSON.parse(String(options?.body));
+      assert.equal(body.model, 'gpt-6-luna');
+      assert.equal(body.max_tokens, 1500);
+      assert.equal(body.response_format.type, 'json_object');
+      assert.equal(body.messages[0].role, 'system');
+      assert.equal(body.messages[1].role, 'user');
+      assert.ok(body.messages[0].content.includes('Hamster Maze'));
+      assert.ok(!String(options?.body).includes('sk-luna-test'));
+      return Response.json({
+        choices: [{
+          message: {
+            content: '```json\n' + JSON.stringify({
+              text: 'ลองดู Hamster Maze ได้เลย',
+              targets: ['project:mock-2a-0001-project'],
+              openTarget: '',
+            }) + '\n```',
+          },
+        }],
+      });
+    },
+  });
+
+  const result = await handle(request({ dataset: 'default', message: 'แนะนำเกม', history: [] }));
+  assert.equal(result.status, 200);
+  const json = await result.json();
+  assert.equal(json.text, 'ลองดู Hamster Maze ได้เลย');
+  assert.deepEqual(json.actions, [{ kind: 'project', id: 'mock-2a-0001-project', label: 'Hamster Maze' }]);
+  assert.equal(json.open, null);
+  assert.equal(calls, 1);
+
+  const badUrlHandle = createGuideHandler({
+    env: { AI_API_KEY: 'sk-luna-test', AI_API_URL: 'http://evil.example/v1/chat/completions' },
+    fetch: async () => { throw new Error('should not fetch'); },
+  });
+  assert.equal((await badUrlHandle(request())).status, 503);
+
+  const emptyChoiceHandle = createGuideHandler({
+    env: { AI_API_KEY: 'sk-luna-test' },
+    fetch: async () => Response.json({ choices: [{ message: { content: '' } }] }),
+  });
+  assert.equal((await emptyChoiceHandle(request())).status, 502);
+});
