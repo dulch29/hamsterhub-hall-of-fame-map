@@ -24,6 +24,7 @@ export default defineConfig(({ mode }) => {
     AI_API_KEY: process.env.AI_API_KEY ?? loaded.AI_API_KEY,
     AI_API_URL: process.env.AI_API_URL ?? loaded.AI_API_URL,
     AI_MODEL: process.env.AI_MODEL ?? loaded.AI_MODEL,
+    AI_REASONING_EFFORT: process.env.AI_REASONING_EFFORT ?? loaded.AI_REASONING_EFFORT,
     GEMINI_API_KEY: process.env.GEMINI_API_KEY ?? loaded.GEMINI_API_KEY,
     GEMINI_MODEL: process.env.GEMINI_MODEL ?? loaded.GEMINI_MODEL,
     GOOGLE_SHEET_CSV_URL: process.env.GOOGLE_SHEET_CSV_URL ?? loaded.GOOGLE_SHEET_CSV_URL,

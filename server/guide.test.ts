@@ -96,9 +96,11 @@ test('Guide supports OpenAI-compatible provider (MaxPlus gpt-6-luna) and takes p
       const body = JSON.parse(String(options?.body));
       assert.equal(body.model, 'gpt-6-luna');
       assert.equal(body.max_tokens, 1500);
+      assert.equal(body.reasoning_effort, 'low');
       assert.equal(body.response_format.type, 'json_object');
       assert.equal(body.messages[0].role, 'system');
       assert.equal(body.messages[1].role, 'user');
+      assert.ok(body.messages[0].content.includes('Summary:'));
       assert.ok(body.messages[0].content.includes('Hamster Maze'));
       assert.ok(!String(options?.body).includes('sk-luna-test'));
       return Response.json({
