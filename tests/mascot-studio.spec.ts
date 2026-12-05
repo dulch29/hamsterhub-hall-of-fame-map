@@ -10,7 +10,7 @@ test("Hamster Studio previews text + pose, applies draft on map, and disables sa
     }),
   );
   await page.setViewportSize({ width: 1440, height: 844 });
-  await page.goto("/?studio=mascot");
+  await page.goto("/admin");
 
   await expect(page.getByRole("heading", { name: "Hamster Studio" })).toBeVisible();
 
@@ -72,7 +72,7 @@ test("Hamster Studio previews text + pose, applies draft on map, and disables sa
 
 test("Hamster Studio renders cleanly at 390px mobile viewport without horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/?studio=mascot");
+  await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "Hamster Studio" })).toBeVisible();
   const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(scrollWidth).toBeLessThanOrEqual(390);

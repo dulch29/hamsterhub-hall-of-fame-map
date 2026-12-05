@@ -14,7 +14,7 @@ const NestProjects = lazy(() => import("./ui/NestProjects").then((module) => ({ 
 type Mode = "starter" | "spread" | "dense" | "group" | "edges";
 export default function App() {
   const params = new URLSearchParams(window.location.search);
-  if (params.get("studio") === "mascot") {
+  if (window.location.pathname.replace(/\/$/, "") === "/admin") {
     return (
       <Suspense fallback={null}>
         <MascotStudio />
