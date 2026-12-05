@@ -2,6 +2,18 @@
 
 Updated: 2026-12-01. Workspace: `D:\Projects\Hamsterhub\Map Project Showcase`.
 
+## Nest API usage alignment — 2026-12-05
+
+User requested alignment with the supplied Nest API usage guide. Server adapter
+now supports NEST_API_KEY (legacy NEST_PROJECTS_TOKEN alias), items/projects
+normalization, strict public project field allowlisting with no creators, HTTPS
+media, 60-second bounded instance cache and concurrent request coalescing.
+429 preserves Retry-After without exposing upstream error text. Frontend no
+longer declares or displays creator data. Route stays at `/?view=projects`;
+Hall of Fame integration and deployment are not part of this slice. Four focused
+server tests pass (query/auth, invalid input/config, privacy/cache expiry and
+coalescing, rate limit). Live upstream schema/count remain unverified due to 429.
+
 ## Current checkpoint: Hamster Studio — Task 051
 
 2026-12-01. Implemented Hamster Studio (`?studio=mascot`) on `codex/hamster-studio` (base `a3c72c6`). Non-technical editors can customize Thai text, variables, and pose overrides for all 10 mascot events, preview drafts on the map (`/?mascotDraft=1`), download JSON, or commit `public/mascot-script.json` to GitHub via `/api/mascot-script` protected by `STUDIO_PASSWORD`. Stage speech bubbles (`.explainer__caption`) are now visible by default when event text is non-empty.
@@ -1661,3 +1673,17 @@ The setup session used `http://127.0.0.1:5173/`. A new session may need to resta
 Suggested starting prompt for the next session:
 
 > Read Project.md, README.md, and HANDOFF.md, inspect the existing M0 scaffold, and continue with M1 using exactly three default mock students. Keep unresolved branding, geometry licensing, and production authentication requirements explicit.
+
+
+## Main Hall of Fame Nest integration — 2026-12-05
+
+Main `/api/hall-of-fame` now overlays Nest fields on existing Sheet projects by
+explicit Nest URL slug, or a unique normalized title. Province, consent and
+award associations stay sourced from Sheet. Recipient and featured references
+are updated together with video/poster slides. Ambiguous titles stay unchanged.
+All pages are requested through the sanitized cached adapter, paced between
+pages with one bounded 429 retry. Partial pages are applied with nestStatus
+partial; unavailable Nest retains Sheet/static data. Local ignored env configured.
+Six focused Nest/merge tests and production build pass. Live combined endpoint
+returns 200 with 51 kids, but complete pagination remains blocked by upstream
+429; full live integration and browser acceptance are not yet confirmed. No deploy.

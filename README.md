@@ -202,3 +202,21 @@ plan before editing. Claude Code review continues in session
 [dulch29/hamsterhub-hall-of-fame-map](https://github.com/dulch29/hamsterhub-hall-of-fame-map).
 The initial commits preserve the demo, workflow documents and frozen Graphify
 snapshot separately. No deployment was made.
+
+
+### Nest published projects
+
+Open `/?view=projects`. Configure server-only `NEST_API_KEY` in ignored `.env.local`
+or the deployment environment; `NEST_PROJECTS_TOKEN` remains a compatibility alias.
+Never use a `VITE_` prefix. Restart the local server after configuration.
+`GET /api/nest-projects` accepts `q`, `discordId`, `limit` (1–100, default 50),
+and `cursor`. The server accepts upstream `items` or `projects` and returns
+`projects` plus `nextCursor`. Only project fields are forwarded: all creator
+personal data and unknown fields are removed before reaching the browser.
+Successful query pages are cached for 60 seconds, with concurrent identical
+requests combined and at most 200 cached pages per server instance. This cache
+is not shared across serverless instances. Responses to browsers remain no-store.
+Upstream 429 responses preserve Retry-After when supplied; errors do not expose
+upstream bodies. Media uses direct HTTPS links without Cloudflare credentials.
+Live response shape and published project count remain unverified after upstream
+429 responses. This route does not replace the Hall of Fame map data source.

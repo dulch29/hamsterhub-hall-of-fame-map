@@ -10,6 +10,7 @@ import { MapBoundary } from "./ui/MapBoundary";
 import { MapPreview } from "./ui/MapPreview";
 const ThailandMap = lazy(() => import("./scene/ThailandMap"));
 const MascotStudio = lazy(() => import("./studio/MascotStudio"));
+const NestProjects = lazy(() => import("./ui/NestProjects").then((module) => ({ default: module.NestProjects })));
 type Mode = "starter" | "spread" | "dense" | "group" | "edges";
 export default function App() {
   const params = new URLSearchParams(window.location.search);
@@ -19,6 +20,9 @@ export default function App() {
         <MascotStudio />
       </Suspense>
     );
+  }
+  if (params.get("view") === "projects") {
+    return <Suspense fallback={<div className="map-loading" role="status">Loading projects…</div>}><NestProjects /></Suspense>;
   }
   return params.get("view") === "explorer"
     ? <Explorer />

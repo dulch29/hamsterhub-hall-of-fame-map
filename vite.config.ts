@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { guideMiddleware } from './server/guideMiddleware.js';
 import { hallOfFameMiddleware } from './server/hallOfFameMiddleware.js';
 import { mascotScriptMiddleware } from './server/mascotScriptMiddleware.js';
+import { nestProjectsMiddleware } from './server/nestProjectsMiddleware.js';
 
 const previewCsp =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https:; media-src 'self' https:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'none'";
@@ -30,6 +31,8 @@ export default defineConfig(({ mode }) => {
     GOOGLE_SHEET_CSV_URL: process.env.GOOGLE_SHEET_CSV_URL ?? loaded.GOOGLE_SHEET_CSV_URL,
   });
   const hallOfFame = hallOfFameMiddleware({
+    NEST_API_KEY: process.env.NEST_API_KEY ?? loaded.NEST_API_KEY,
+    NEST_PROJECTS_TOKEN: process.env.NEST_PROJECTS_TOKEN ?? loaded.NEST_PROJECTS_TOKEN,
     GOOGLE_SHEET_CSV_URL: process.env.GOOGLE_SHEET_CSV_URL ?? loaded.GOOGLE_SHEET_CSV_URL,
   });
   const mascotScript = mascotScriptMiddleware({
@@ -55,11 +58,13 @@ export default defineConfig(({ mode }) => {
       server.middlewares.use('/api/guide', (request, response) => { void guide(request, response); });
       server.middlewares.use('/api/hall-of-fame', (request, response) => { void hallOfFame(request, response); });
       server.middlewares.use('/api/mascot-script', (request, response) => { void mascotScript(request, response); });
+      server.middlewares.use('/api/nest-projects', nestProjectsMiddleware({ NEST_API_KEY: process.env.NEST_API_KEY ?? loaded.NEST_API_KEY, NEST_PROJECTS_TOKEN: process.env.NEST_PROJECTS_TOKEN ?? loaded.NEST_PROJECTS_TOKEN }));
     },
     configureServer(server) {
       server.middlewares.use('/api/guide', (request, response) => { void guide(request, response); });
       server.middlewares.use('/api/hall-of-fame', (request, response) => { void hallOfFame(request, response); });
       server.middlewares.use('/api/mascot-script', (request, response) => { void mascotScript(request, response); });
+      server.middlewares.use('/api/nest-projects', nestProjectsMiddleware({ NEST_API_KEY: process.env.NEST_API_KEY ?? loaded.NEST_API_KEY, NEST_PROJECTS_TOKEN: process.env.NEST_PROJECTS_TOKEN ?? loaded.NEST_PROJECTS_TOKEN }));
       server.middlewares.use((request, response, next) => {
         let path: string;
         try { path = decodeURIComponent(request.url?.split('?')[0] ?? ''); }
