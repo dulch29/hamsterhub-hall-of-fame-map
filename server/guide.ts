@@ -7,9 +7,32 @@ const DEFAULT_AI_MODEL = 'gpt-6-luna';
 const DEFAULT_AI_REASONING_EFFORT = 'low';
 const VALID_REASONING_EFFORTS = new Set(['none', 'minimal', 'low', 'medium', 'high']);
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://www.hamsterhub.co',
+  'https://hamsterhub.co',
+] as const;
 
 const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
-const error = (status: number, code: string) => Response.json({ error: { code } }, { status, headers });
+
+function resolveAllowedOrigins(env: Record<string, string | undefined>): Set<string> {
+  const allowed = new Set<string>(DEFAULT_ALLOWED_ORIGINS);
+  const raw = env.GUIDE_ALLOWED_ORIGINS?.trim();
+  if (raw) {
+    for (const part of raw.split(',')) {
+      const candidate = part.trim();
+      if (!candidate) continue;
+      try {
+        const url = new URL(candidate);
+        if (url.protocol === 'https:' || (url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname))) {
+          allowed.add(url.origin);
+        }
+      } catch {
+        // Ignore malformed origin entries.
+      }
+    }
+  }
+  return allowed;
+}
 
 async function boundedText(body: ReadableStream<Uint8Array> | null, limit: number) {
   if (!body) return '';
@@ -84,11 +107,32 @@ export function createGuideHandler(options: {
 } = {}) {
   const providerFetch = options.fetch ?? fetch;
   const env = options.env ?? process.env;
+  const allowedOrigins = resolveAllowedOrigins(env);
   let windowStart = Date.now(), count = 0, active = 0;
   return async (request: Request): Promise<Response> => {
-    if (request.method !== 'POST') return new Response(null, { status: 405, headers: { ...headers, Allow: 'POST' } });
+    const requestOrigin = new URL(request.url).origin;
     const origin = request.headers.get('origin');
-    if ((origin && origin !== new URL(request.url).origin) || request.headers.get('sec-fetch-site') === 'cross-site') return error(403, 'ORIGIN');
+    const isAllowedCrossOrigin = Boolean(origin && allowedOrigins.has(origin));
+    const responseHeaders: Record<string, string> = isAllowedCrossOrigin && origin
+      ? {
+          ...headers,
+          'Access-Control-Allow-Origin': origin,
+          'Access-Control-Allow-Methods': 'POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type',
+          'Access-Control-Max-Age': '86400',
+          Vary: 'Origin',
+        }
+      : { ...headers, Vary: 'Origin' };
+    const error = (status: number, code: string) =>
+      Response.json({ error: { code } }, { status, headers: responseHeaders });
+
+    if (request.method === 'OPTIONS') {
+      if (!origin || (origin !== requestOrigin && !isAllowedCrossOrigin)) return error(403, 'ORIGIN');
+      return new Response(null, { status: 204, headers: responseHeaders });
+    }
+    if (request.method !== 'POST') return new Response(null, { status: 405, headers: { ...responseHeaders, Allow: 'POST, OPTIONS' } });
+    if (origin && origin !== requestOrigin && !isAllowedCrossOrigin) return error(403, 'ORIGIN');
+    if (request.headers.get('sec-fetch-site') === 'cross-site' && !isAllowedCrossOrigin) return error(403, 'ORIGIN');
     if (!/^application\/json(?:;|$)/i.test(request.headers.get('content-type') ?? '')) return error(415, 'CONTENT_TYPE');
     let input;
     try { input = parseGuideRequest(JSON.parse(await boundedText(request.body, 48 * 1024))); }
@@ -122,7 +166,7 @@ export function createGuideHandler(options: {
     }
 
     if (Date.now() - windowStart >= 60_000) { windowStart = Date.now(); count = 0; }
-    if (active >= 2 || count >= 10) return new Response(JSON.stringify({ error: { code: 'RATE_LIMIT' } }), { status: 429, headers: { ...headers, 'Retry-After': '60' } });
+    if (active >= 2 || count >= 10) return new Response(JSON.stringify({ error: { code: 'RATE_LIMIT' } }), { status: 429, headers: { ...responseHeaders, 'Retry-After': '60' } });
 
     const catalog = (input.dataset === 'default'
       ? await sheetGuideCatalog({ env, fetch: providerFetch }).catch(() => null)
@@ -168,7 +212,7 @@ export function createGuideHandler(options: {
           return error(502, 'INVALID_REPLY');
         }
         const reply = parseGuideReply(JSON.parse(stripCodeFences(rawContent)), catalog);
-        return Response.json(reply, { headers });
+        return Response.json(reply, { headers: responseHeaders });
       }
 
       const response = await providerFetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
@@ -202,7 +246,7 @@ export function createGuideHandler(options: {
         .filter((part: { type?: string; text?: unknown }) => part?.type === 'text' && typeof part.text === 'string')
         .map((part: { text: string }) => part.text).join('');
       const reply = parseGuideReply(JSON.parse(output), catalog);
-      return Response.json(reply, { headers });
+      return Response.json(reply, { headers: responseHeaders });
     } catch (failure) {
       console.warn(`[guide] handler error: ${controller.signal.aborted ? 'timeout' : (failure instanceof Error ? failure.message : 'unknown')}`);
       return error(controller.signal.aborted ? 504 : 502, controller.signal.aborted ? 'TIMEOUT' : 'PROVIDER_UNAVAILABLE');

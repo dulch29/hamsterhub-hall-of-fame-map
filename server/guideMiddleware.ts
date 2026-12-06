@@ -17,7 +17,7 @@ export function guideMiddleware(env: Record<string, string | undefined>) {
       }
       const init: RequestInit & { duplex: 'half' } = { method: request.method, headers,
         signal: controller.signal, duplex: 'half' };
-      if (!['GET', 'HEAD'].includes(request.method ?? 'GET')) init.body = Readable.toWeb(request) as ReadableStream<Uint8Array>;
+      if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method ?? 'GET')) init.body = Readable.toWeb(request) as ReadableStream<Uint8Array>;
       const result = await handle(new Request(`http://${host}/api/guide`, init));
       response.statusCode = result.status;
       result.headers.forEach((value, key) => response.setHeader(key, value));

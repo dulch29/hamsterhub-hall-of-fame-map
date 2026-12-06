@@ -137,3 +137,47 @@ test('Guide supports OpenAI-compatible provider (MaxPlus gpt-6-luna) and takes p
   });
   assert.equal((await emptyChoiceHandle(request())).status, 502);
 });
+
+test('Guide allows CORS preflight and cross-site POST from Hamsterhub origins while rejecting untrusted origins', async () => {
+  const handle = createGuideHandler({
+    env: { GEMINI_API_KEY: 'test-key', GUIDE_ALLOWED_ORIGINS: 'https://staging.hamsterhub.co' },
+    fetch: async () => answer('สวัสดีจาก Guide', []),
+  });
+
+  const preflight = await handle(new Request('https://hamsterhub-guide.netlify.app/api/guide', {
+    method: 'OPTIONS',
+    headers: { Origin: 'https://www.hamsterhub.co', 'Access-Control-Request-Method': 'POST' },
+  }));
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), 'https://www.hamsterhub.co');
+  assert.equal(preflight.headers.get('Access-Control-Allow-Methods'), 'POST, OPTIONS');
+  assert.equal(preflight.headers.get('Access-Control-Allow-Headers'), 'Content-Type');
+  assert.equal(preflight.headers.get('Vary'), 'Origin');
+
+  const post = await handle(new Request('https://hamsterhub-guide.netlify.app/api/guide', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Origin: 'https://www.hamsterhub.co',
+      'Sec-Fetch-Site': 'cross-site',
+    },
+    body: JSON.stringify({ dataset: 'default', message: 'สวัสดี', history: [] }),
+  }));
+  assert.equal(post.status, 200);
+  assert.equal(post.headers.get('Access-Control-Allow-Origin'), 'https://www.hamsterhub.co');
+  assert.equal(post.headers.get('Vary'), 'Origin');
+
+  const stagingPreflight = await handle(new Request('https://hamsterhub-guide.netlify.app/api/guide', {
+    method: 'OPTIONS',
+    headers: { Origin: 'https://staging.hamsterhub.co' },
+  }));
+  assert.equal(stagingPreflight.status, 204);
+  assert.equal(stagingPreflight.headers.get('Access-Control-Allow-Origin'), 'https://staging.hamsterhub.co');
+
+  const badPreflight = await handle(new Request('https://hamsterhub-guide.netlify.app/api/guide', {
+    method: 'OPTIONS',
+    headers: { Origin: 'https://evil.example' },
+  }));
+  assert.equal(badPreflight.status, 403);
+  assert.equal(badPreflight.headers.get('Access-Control-Allow-Origin'), null);
+});
