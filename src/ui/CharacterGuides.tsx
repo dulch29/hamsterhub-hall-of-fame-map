@@ -12,6 +12,7 @@ import {
   studentNarrationEvent,
 } from "./guideContent";
 import {
+  DEFAULT_PROMO_CTA_LABEL,
   renderMascotText,
   splitEmphasis,
   stripEmphasis,
@@ -19,6 +20,7 @@ import {
 } from "../mascot/mascotScript";
 import { useMascotScript } from "../mascot/useMascotScript";
 import { GuideChat } from "./GuideChat";
+import { useMascotPromos } from "./useMascotPromos";
 import { CardImage } from "./PinCard";
 import {
   faceSignForDelta,
@@ -114,6 +116,78 @@ function anchoredPanel(
   const bottom = Math.round(Math.max(18, vvHeight - hamsterTop + 12));
   return {
     style: { left, bottom, "--panel-bottom": `${bottom}px`, "--tail-left": `${tailLeft}px` } as CSSProperties,
+    placement: "above",
+  };
+}
+
+function anchoredPromo(
+  launcher: HTMLElement | null,
+  wander: { x: number; y: number },
+  vvHeight: number,
+): { style?: CSSProperties; placement: "above" | "below" | "side" } {
+  if (typeof window === "undefined") return { placement: "above" };
+  const boxWidth = Math.min(284, innerWidth - 24);
+  if (!launcher) {
+    return {
+      style: {
+        right: 12,
+        bottom: 96,
+        "--promo-width": `${boxWidth}px`,
+        "--promo-tail-left": `${Math.round(boxWidth - 36)}px`,
+      } as CSSProperties,
+      placement: "above",
+    };
+  }
+  const hamsterLeft = launcher.offsetLeft + wander.x;
+  const hamsterTop = launcher.offsetTop + wander.y;
+  const hamsterWidth = launcher.offsetWidth;
+  const hamsterHeight = launcher.offsetHeight;
+  const hamsterCenterX = hamsterLeft + hamsterWidth / 2;
+  const landscapePhone = vvHeight <= 500 && innerWidth > vvHeight;
+
+  if (landscapePhone) {
+    const sideWidth = Math.min(276, Math.max(200, innerWidth - hamsterWidth - 44));
+    const roomRight = innerWidth - (hamsterLeft + hamsterWidth) - 12;
+    const left =
+      roomRight >= sideWidth + 10
+        ? Math.round(hamsterLeft + hamsterWidth + 10)
+        : Math.max(12, Math.round(hamsterLeft - sideWidth - 10));
+    const bottom = Math.round(Math.max(12, Math.min(vvHeight - 196, vvHeight - (hamsterTop + hamsterHeight))));
+    return {
+      style: {
+        left,
+        bottom,
+        "--promo-width": `${sideWidth}px`,
+      } as CSSProperties,
+      placement: "side",
+    };
+  }
+
+  const left = Math.round(Math.min(Math.max(12, hamsterCenterX - 48), innerWidth - boxWidth - 12));
+  const tailLeft = Math.round(Math.max(18, Math.min(boxWidth - 30, hamsterCenterX - left - 6)));
+
+  if (hamsterTop < 220) {
+    const top = Math.round(Math.min(Math.max(12, hamsterTop + hamsterHeight + 10), Math.max(12, vvHeight - 210)));
+    return {
+      style: {
+        left,
+        top,
+        bottom: "auto",
+        "--promo-width": `${boxWidth}px`,
+        "--promo-tail-left": `${tailLeft}px`,
+      } as CSSProperties,
+      placement: "below",
+    };
+  }
+
+  const bottom = Math.round(Math.max(18, vvHeight - hamsterTop + 10));
+  return {
+    style: {
+      left,
+      bottom,
+      "--promo-width": `${boxWidth}px`,
+      "--promo-tail-left": `${tailLeft}px`,
+    } as CSSProperties,
     placement: "above",
   };
 }
@@ -222,11 +296,14 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
   const [pointerDown, setPointerDown] = useState(false);
   const [startled] = useState(false);
   const [cardPoseIndex, setCardPoseIndex] = useState(0);
+  const promoNow =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("promoNow") === "1";
   const [spawning, setSpawning] = useState(true);
   const [introVisible, setIntroVisible] = useState(false);
-  const [introDone, setIntroDone] = useState(false);
+  const [introDone, setIntroDone] = useState(promoNow);
   const [idleBehavior, setIdleBehavior] = useState<IdleBehavior>("breathe");
-  const introDismissed = useRef(false);
+  const introDismissed = useRef(promoNow);
   const holdTimerRef = useRef<number | null>(null);
   const [viewportMetrics, setViewportMetrics] = useState({ vvHeight: 900, keyboardInset: 0 });
   const traveler = useRef<HTMLDivElement>(null);
@@ -761,6 +838,42 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
   const dragRef = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
   const suppressClickRef = useRef(false);
 
+  const promoEligible =
+    !group &&
+    !exiting &&
+    !open &&
+    !dragging &&
+    introDone &&
+    !paused &&
+    !hidden &&
+    !runningToFight &&
+    !fighting;
+  const {
+    activePromo,
+    dismiss: dismissPromo,
+    setInteracting: setPromoInteracting,
+  } = useMascotPromos({
+    promos: script.promos,
+    eligible: promoEligible,
+    immediate: promoNow,
+    rng: getMascotRng(),
+  });
+  const hasActivePromo = Boolean(activePromo);
+
+  useLayoutEffect(() => {
+    if (!activePromo || !launcher.current) return;
+    const raw = getComputedStyle(launcher.current).transform;
+    if (raw && raw !== "none") {
+      const matrix = new DOMMatrixReadOnly(raw);
+      const liveX = Math.round(matrix.e);
+      const liveY = Math.round(matrix.f);
+      position.current = { x: liveX, y: liveY };
+      setWander((v) => ({ ...v, x: liveX, y: liveY, dx: 0, dy: 0, ms: 0, moving: false }));
+    } else {
+      setWander((v) => ({ ...v, dx: 0, dy: 0, ms: 0, moving: false }));
+    }
+  }, [activePromo?.key]);
+
   useEffect(() => {
     const element = launcher.current;
     if (!element) return;
@@ -788,8 +901,8 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
       return ms;
     };
 
-    // When chat is open, user is dragging Guide, or intro speech is still active, keep it stationary.
-    if (open || dragging || !introDone) {
+    // When chat is open, user is dragging Guide, intro speech is active, or a promo pitch is visible, keep it stationary.
+    if (open || dragging || !introDone || hasActivePromo) {
       setIdleBehavior("breathe");
       return;
     }
@@ -874,7 +987,7 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
       window.clearTimeout(timer);
       window.clearTimeout(behaviorTimer);
     };
-  }, [open, group, paused, hidden, runningToFight, fighting, dragging, introDone]);
+  }, [open, group, paused, hidden, runningToFight, fighting, dragging, introDone, hasActivePromo]);
 
   useEffect(() => {
     if (!wander.moving) { setStep(0); return; }
@@ -1099,7 +1212,9 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
       ? script.events.hover.pose
       : introVisible && !open && !spawning && script.events.intro.pose !== "auto"
         ? script.events.intro.pose
-        : rawGuidePose)
+        : activePromo && !open && !spawning
+          ? activePromo.pose
+          : rawGuidePose)
     : rawGuidePose;
   const primaryMascot = ENABLE_ORANGE_HAMSTER ? "guide" : "explainer";
   const activeExplainerMascot = ENABLE_ORANGE_HAMSTER
@@ -1210,6 +1325,8 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
       }
     : null;
   const panelAnchor = anchoredPanel(launcher.current, wander, viewportMetrics.vvHeight, viewportMetrics.keyboardInset, stageAnchor);
+  const promoAnchor = anchoredPromo(launcher.current, wander, viewportMetrics.vvHeight);
+  const showPromoBubble = Boolean(activePromo && !open && !guideOnStage && !dragging && !runningToFight);
 
   return <aside className="character-guides" aria-label="ผู้ช่วยสำรวจ Hall of Fame"
     style={{ "--vv-height": `${viewportMetrics.vvHeight}px`, "--vv-keyboard": `${viewportMetrics.keyboardInset}px` } as CSSProperties}
@@ -1248,7 +1365,7 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
           {renderIntroText(script.events.intro.text)}
         </span>
       )}
-      {isHoverIdle && !introVisible && (
+      {isHoverIdle && !introVisible && !showPromoBubble && (
         <span className="guide-hover-bubble" aria-hidden="true">
           {script.events.hover.text ? script.events.hover.text : (
             <>
@@ -1262,6 +1379,70 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
       <img src={mascotSpritePath(primaryMascot, guidePose)} alt="" draggable={false}
         style={{ transform: `scaleX(${wander.face})` }} />
     </button>
+    {showPromoBubble && activePromo && (
+      <div
+        key={activePromo.key}
+        className="guide-promo"
+        role="region"
+        aria-label="แนะนำคอร์สและค่าย Hamster Hub"
+        data-placement={promoAnchor.placement}
+        style={promoAnchor.style}
+        onPointerEnter={() => setPromoInteracting(true)}
+        onPointerLeave={() => setPromoInteracting(false)}
+        onFocus={() => setPromoInteracting(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setPromoInteracting(false);
+          }
+        }}
+      >
+        {activePromo.message && activePromo.message.text.trim() !== "" && (
+          <div className="guide-promo__text-box">
+            <p className="guide-promo__text">{renderIntroText(activePromo.message.text)}</p>
+          </div>
+        )}
+        <div className="guide-promo__link-card">
+          <div className="guide-promo__card-head">
+            {activePromo.item.category ? (
+              <span className="guide-promo__category">{activePromo.item.category}</span>
+            ) : (
+              <span />
+            )}
+            <button
+              type="button"
+              className="guide-promo__close"
+              aria-label="ปิดประกาศ"
+              onClick={dismissPromo}
+            >
+              ×
+            </button>
+          </div>
+          {activePromo.item.linkUrl ? (
+            <a
+              className="guide-promo__card-link"
+              href={activePromo.item.linkUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span className="guide-promo__card-title">{activePromo.item.name}</span>
+              <span className="guide-promo__card-cta">
+                <span>{activePromo.item.ctaLabel || DEFAULT_PROMO_CTA_LABEL}</span>
+                <span className="guide-promo__card-arrow" aria-hidden="true">↗</span>
+              </span>
+            </a>
+          ) : (
+            <div className="guide-promo__card-static">
+              <span className="guide-promo__card-title">{activePromo.item.name}</span>
+              {activePromo.item.ctaLabel && (
+                <span className="guide-promo__card-cta guide-promo__card-cta--muted">
+                  {activePromo.item.ctaLabel}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    )}
     {ENABLE_ORANGE_HAMSTER && (
       <button ref={explainerRoamer} type="button" className="explainer-roam"
         aria-expanded={open} aria-controls="guide-panel" aria-label={open ? "ย่อ Guide" : "เปิด Guide"}

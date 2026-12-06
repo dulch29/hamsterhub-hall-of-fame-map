@@ -165,6 +165,39 @@ test('PUT returns 413 for oversize body', async () => {
   assert.equal(res.status, 413);
 });
 
+test('PUT returns 400 for invalid promo linkUrl or expiresAt', async () => {
+  const handle = createMascotScriptHandler({ env: baseEnv });
+  const badScript = {
+    ...DEFAULT_MASCOT_SCRIPT,
+    promos: {
+      ...DEFAULT_MASCOT_SCRIPT.promos,
+      items: [
+        {
+          ...DEFAULT_MASCOT_SCRIPT.promos.items[0]!,
+          linkUrl: 'javascript:alert(1)',
+          expiresAt: 'not-a-valid-date',
+        },
+      ],
+    },
+  };
+  const res = await handle(
+    new Request('http://127.0.0.1/api/mascot-script', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        password: 'secret-password',
+        script: badScript,
+        sha: '1',
+      }),
+    }),
+  );
+  assert.equal(res.status, 400);
+  const body = (await res.json()) as { error: { code: string; details?: string[] } };
+  assert.equal(body.error.code, 'INVALID');
+  assert.ok(body.error.details?.some((d) => d.includes('linkUrl')));
+  assert.ok(body.error.details?.some((d) => d.includes('expiresAt')));
+});
+
 test('PUT writes JSON to Hamster API, updates in-memory cache, and returns new sha', async () => {
   let putUrl = '';
   let putHeaders: Headers | undefined;
