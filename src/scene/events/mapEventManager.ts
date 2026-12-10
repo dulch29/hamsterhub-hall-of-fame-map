@@ -4,7 +4,13 @@ import { createProjectNoneXEvent } from "./projectNoneXEvent";
 import { createReSlashEvent } from "./reSlashEvent";
 import { createTheLastHostEvent } from "./theLastHostEvent";
 import { createTripOraEvent } from "./tripOraEvent";
-import type { MapEventActor, MapEventDescriptor, MapEventId, MapEventUpdateContext } from "./types";
+import type {
+  MapEventActionCue,
+  MapEventActor,
+  MapEventDescriptor,
+  MapEventId,
+  MapEventUpdateContext,
+} from "./types";
 
 const INITIAL_DELAY_SEC = 1.0;
 const COOLDOWN_SEC = 4.5;
@@ -45,6 +51,7 @@ export function createMapEventManager(
     cooldownSec?: number;
     actors?: MapEventActor[];
     onEventSpawn?: (id: MapEventId) => void;
+    onEventAction?: (id: MapEventId, cue: MapEventActionCue) => void;
   },
 ): MapEventManager {
   const eventsGroup = new THREE.Group();
@@ -52,11 +59,26 @@ export function createMapEventManager(
   scene.add(eventsGroup);
 
   const actors: MapEventActor[] = options.actors ?? [
-    createTripOraEvent({ surfaceY: options.surfaceY }),
-    createTheLastHostEvent({ surfaceY: options.surfaceY }),
-    createReSlashEvent({ surfaceY: options.surfaceY }),
-    createProjectNoneXEvent({ surfaceY: options.surfaceY }),
-    createEscapeRollingEvent({ surfaceY: options.surfaceY }),
+    createTripOraEvent({
+      surfaceY: options.surfaceY,
+      onAction: (cue) => options.onEventAction?.("trip-ora-car", cue),
+    }),
+    createTheLastHostEvent({
+      surfaceY: options.surfaceY,
+      onAction: (cue) => options.onEventAction?.("the-last-host-roblox", cue),
+    }),
+    createReSlashEvent({
+      surfaceY: options.surfaceY,
+      onAction: (cue) => options.onEventAction?.("re-slash-katana", cue),
+    }),
+    createProjectNoneXEvent({
+      surfaceY: options.surfaceY,
+      onAction: (cue) => options.onEventAction?.("project-none-x", cue),
+    }),
+    createEscapeRollingEvent({
+      surfaceY: options.surfaceY,
+      onAction: (cue) => options.onEventAction?.("escape-rolling", cue),
+    }),
   ];
   const actorById = new Map<MapEventId, MapEventActor>();
   const targetToActor = new Map<THREE.Object3D, MapEventActor>();

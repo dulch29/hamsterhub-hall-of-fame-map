@@ -21,7 +21,7 @@ import { createAwardBeacons } from "./awardBeacon";
 import { createBuildingFireworks } from "./fireworks";
 import { getMapEventById } from "./events/eventRegistry";
 import { createMapEventManager } from "./events/mapEventManager";
-import type { MapEventId } from "./events/types";
+import type { MapEventActionCue, MapEventId } from "./events/types";
 import { landingHeight, prepareLandingCamera, LANDING_DURATION } from "./provinceLanding";
 import { createProvinceGeometry } from "./provinceGeometry";
 import type { MapFailure } from "./mapFailure";
@@ -44,6 +44,7 @@ type Props = {
   awardFocus?: { request: number; kidId: string; animate: boolean } | null;
   onMapEventSelect?: (eventId: MapEventId) => void;
   onMapEventSpawn?: (eventId: MapEventId) => void;
+  onMapEventAction?: (eventId: MapEventId, cue: MapEventActionCue) => void;
   onMapEventDismiss?: () => void;
   activeMapEventId?: MapEventId | null;
   summonMapEvent?: { id: MapEventId; request: number } | null;
@@ -295,6 +296,7 @@ export default function ThailandMap(props: Props) {
       ? createMapEventManager(scene, {
           surfaceY: 0.24,
           onEventSpawn: (eventId) => callbacks.current.onMapEventSpawn?.(eventId),
+          onEventAction: (eventId, cue) => callbacks.current.onMapEventAction?.(eventId, cue),
         })
       : null;
     let fireworkTimer = 0;

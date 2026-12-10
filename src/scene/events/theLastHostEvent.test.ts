@@ -191,6 +191,32 @@ test("createMapEventManager.summonEvent switches cleanly to target event and exp
   manager.dispose();
 });
 
+test("createMapEventManager emits live animation-synced onEventAction SFX cues across all 5 events", () => {
+  const scene = new THREE.Scene();
+  const cues: string[] = [];
+  const manager = createMapEventManager(scene, {
+    surfaceY: 0.24,
+    initialDelaySec: 0.05,
+    cooldownSec: 0.2,
+    onEventAction: (id, cue) => cues.push(`${id}:${cue}`),
+  });
+
+  let t = 0;
+  for (let i = 0; i < 2000; i++) {
+    t += 0.05;
+    manager.update({ dtSec: 0.05, timeSec: t, paused: false, reducedMotion: false });
+  }
+
+  assert.ok(cues.includes("trip-ora-car:car-drive-purr"), "expected TripOra driving engine purr cue");
+  assert.ok(cues.includes("the-last-host-roblox:game-tap"), "expected Noob gameplay tap cue");
+  assert.ok(cues.includes("the-last-host-roblox:game-victory"), "expected Noob victory cue");
+  assert.ok(cues.includes("re-slash-katana:katana-swing-1"), "expected Re//Slash katana swing cue");
+  assert.ok(cues.includes("re-slash-katana:katana-finisher"), "expected Re//Slash finisher cue");
+  assert.ok(cues.includes("project-none-x:buffalo-charge"), "expected buffalo charge cue");
+  assert.ok(cues.includes("escape-rolling:meatball-jump"), "expected meatball jump cue");
+  manager.dispose();
+});
+
 test("getMapEventById and resolveEventGuideTarget resolve The Last Host project or TH-80 fallback", () => {
   const desc = getMapEventById("the-last-host-roblox");
   assert.equal(desc?.title, "The Last Host");

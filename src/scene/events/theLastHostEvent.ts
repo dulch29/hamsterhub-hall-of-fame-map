@@ -3,7 +3,7 @@ import { projectLngLat } from "../../geo/project";
 import { THE_LAST_HOST_EVENT_DESCRIPTOR } from "./eventRegistry";
 import { createPixelSpriteTexture, createPulseRing } from "./eventVfx";
 import { createRobloxNoobModel, type NoobExpression } from "./theLastHostModel";
-import type { MapEventActor, MapEventLifecycle, MapEventUpdateContext } from "./types";
+import type { MapEventActionCue, MapEventActor, MapEventLifecycle, MapEventUpdateContext } from "./types";
 
 /** Nakhon Si Thammarat (TH-80) coordinates for The Last Host. */
 export const THE_LAST_HOST_COORDS = { lng: 99.9631, lat: 8.4304 } as const;
@@ -46,8 +46,11 @@ export interface TheLastHostEventActor extends MapEventActor {
   getExpression(): NoobExpression;
 }
 
-export function createTheLastHostEvent(options: { surfaceY: number }): TheLastHostEventActor {
-  const { surfaceY } = options;
+export function createTheLastHostEvent(options: {
+  surfaceY: number;
+  onAction?: (cue: MapEventActionCue) => void;
+}): TheLastHostEventActor {
+  const { surfaceY, onAction } = options;
   const root = new THREE.Group();
   root.name = "map-event-the-last-host";
   root.visible = false;
@@ -177,6 +180,7 @@ export function createTheLastHostEvent(options: { surfaceY: number }): TheLastHo
   let clickCelebrateTimer = 0;
   let clickHopTimer = 0;
   let sparkTimer = 0;
+  let gameCueTimer = 0;
   let victoryBurstFired = false;
   let wasReducedMotion = false;
 
@@ -249,6 +253,7 @@ export function createTheLastHostEvent(options: { surfaceY: number }): TheLastHo
       clickCelebrateTimer = 0;
       clickHopTimer = 0;
       sparkTimer = 0;
+      gameCueTimer = 0;
       victoryBurstFired = false;
       root.visible = true;
       rig.root.scale.setScalar(0.01);
@@ -265,6 +270,7 @@ export function createTheLastHostEvent(options: { surfaceY: number }): TheLastHo
       hoverAmount = 0;
       clickCelebrateTimer = 0;
       clickHopTimer = 0;
+      gameCueTimer = 0;
       root.visible = false;
       pulseRing.reset();
       updateParticles(0, true);
@@ -364,6 +370,11 @@ export function createTheLastHostEvent(options: { surfaceY: number }): TheLastHo
                 b,
               );
             }
+            gameCueTimer += dt;
+            if (gameCueTimer >= 0.42) {
+              gameCueTimer = 0;
+              onAction?.("game-tap");
+            }
           } else if (tSec < 9.5) {
             // Act 2: Panic / Boss Dodge! Wide eyes + sweat drop + leaning side to side
             expr = "panic";
@@ -378,6 +389,12 @@ export function createTheLastHostEvent(options: { surfaceY: number }): TheLastHo
             phoneRoll = lean * 0.3;
             bob = Math.abs(Math.sin(ctx.timeSec * 16)) * 0.011;
             glowOpacity = 0.65 + 0.25 * Math.sin(ctx.timeSec * 18);
+
+            gameCueTimer += dt;
+            if (gameCueTimer >= 0.55) {
+              gameCueTimer = 0;
+              onAction?.("game-panic");
+            }
 
             sparkTimer += dt;
             if (sparkTimer >= 0.24) {
@@ -406,6 +423,11 @@ export function createTheLastHostEvent(options: { surfaceY: number }): TheLastHo
             rightArmX = -1.12 - mash * 0.13;
             bob = Math.abs(Math.sin(ctx.timeSec * 14)) * 0.009;
             glowOpacity = 0.72 + 0.2 * Math.sin(ctx.timeSec * 22);
+            gameCueTimer += dt;
+            if (gameCueTimer >= 0.32) {
+              gameCueTimer = 0;
+              onAction?.("game-tap");
+            }
           } else {
             // Act 4: Stage Clear Victory! Star eyes + arms cheering + confetti!
             expr = "victory";
@@ -413,6 +435,7 @@ export function createTheLastHostEvent(options: { surfaceY: number }): TheLastHo
               victoryBurstFired = true;
               spawnConfetti(14, VICTORY_PALETTE);
               pulseRing.trigger(origin.x, origin.y + 0.02, origin.z, 0xfbbf24);
+              onAction?.("game-victory");
             }
             const cheer = Math.sin(ctx.timeSec * 12);
             torsoPitch = -0.06;

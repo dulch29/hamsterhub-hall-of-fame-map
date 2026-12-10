@@ -3,7 +3,7 @@ import { projectLngLat } from "../../geo/project";
 import { RE_SLASH_EVENT_DESCRIPTOR } from "./eventRegistry";
 import { createPulseRing, createStarSparkTexture } from "./eventVfx";
 import { createReSlashModel } from "./reSlashModel";
-import type { MapEventActor, MapEventLifecycle, MapEventUpdateContext } from "./types";
+import type { MapEventActionCue, MapEventActor, MapEventLifecycle, MapEventUpdateContext } from "./types";
 
 /** Samut Prakan (TH-11) coordinates slightly southeast of Bangkok pin so Re//Slash stands clear. */
 export const RE_SLASH_COORDS = { lng: 100.68, lat: 13.56 } as const;
@@ -46,8 +46,11 @@ function easeOutBack(t: number): number {
   return 1 + c3 * Math.pow(c - 1, 3) + c1 * Math.pow(c - 1, 2);
 }
 
-export function createReSlashEvent(options: { surfaceY: number }): MapEventActor {
-  const { surfaceY } = options;
+export function createReSlashEvent(options: {
+  surfaceY: number;
+  onAction?: (cue: MapEventActionCue) => void;
+}): MapEventActor {
+  const { surfaceY, onAction } = options;
   const root = new THREE.Group();
   root.name = "map-event-re-slash";
   root.visible = false;
@@ -336,6 +339,7 @@ export function createReSlashEvent(options: { surfaceY: number }): MapEventActor
             monsterPopTimer = MONSTER_POP_SEC;
             spawnSparks(12);
             pulseRing.trigger(origin.x, origin.y + 0.02, origin.z, nextMonster.accentHex);
+            onAction?.("monster-swap");
           }
 
           if (monsterPopTimer > 0) {
@@ -357,6 +361,7 @@ export function createReSlashEvent(options: { surfaceY: number }): MapEventActor
             if (lastComboBeat !== beatId) {
               lastComboBeat = beatId;
               triggerSlashVfx(0xf43f5e, 0.52, 8, false);
+              onAction?.("katana-swing-1");
             }
             const s = smoothstep01((localT - 0.55) / 0.35);
             katanaOrbitY = THREE.MathUtils.lerp(-1.15, 1.35, s);
@@ -369,6 +374,7 @@ export function createReSlashEvent(options: { surfaceY: number }): MapEventActor
             if (lastComboBeat !== beatId) {
               lastComboBeat = beatId;
               triggerSlashVfx(0xe879f9, -0.52, 9, false);
+              onAction?.("katana-swing-2");
             }
             const s = smoothstep01((localT - 0.9) / 0.4);
             katanaOrbitY = THREE.MathUtils.lerp(1.35, -1.25, s);
@@ -381,6 +387,7 @@ export function createReSlashEvent(options: { surfaceY: number }): MapEventActor
             if (lastComboBeat !== beatId) {
               lastComboBeat = beatId;
               triggerSlashVfx(0xf43f5e, 0.08, 14, true);
+              onAction?.("katana-finisher");
             }
             const s = smoothstep01((localT - 1.3) / 0.5);
             katanaOrbitY = -1.25 + s * Math.PI * 2;

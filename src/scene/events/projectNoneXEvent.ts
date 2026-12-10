@@ -3,7 +3,7 @@ import { projectLngLat } from "../../geo/project";
 import { PROJECT_NONE_X_EVENT_DESCRIPTOR } from "./eventRegistry";
 import { createPulseRing, createStarSparkTexture } from "./eventVfx";
 import { createProjectNoneXModel } from "./projectNoneXModel";
-import type { MapEventActor, MapEventLifecycle, MapEventUpdateContext } from "./types";
+import type { MapEventActionCue, MapEventActor, MapEventLifecycle, MapEventUpdateContext } from "./types";
 
 /** Suphan Buri (TH-72) coordinates slightly south-southeast of the province center so the mini RTS board stands clear of the pin. */
 export const PROJECT_NONE_X_COORDS = { lng: 99.92, lat: 14.38 } as const;
@@ -44,8 +44,11 @@ function easeOutBack(t: number): number {
   return 1 + c3 * Math.pow(c - 1, 3) + c1 * Math.pow(c - 1, 2);
 }
 
-export function createProjectNoneXEvent(options: { surfaceY: number }): MapEventActor {
-  const { surfaceY } = options;
+export function createProjectNoneXEvent(options: {
+  surfaceY: number;
+  onAction?: (cue: MapEventActionCue) => void;
+}): MapEventActor {
+  const { surfaceY, onAction } = options;
   const root = new THREE.Group();
   root.name = "map-event-project-none-x";
   root.visible = false;
@@ -360,6 +363,7 @@ export function createProjectNoneXEvent(options: { surfaceY: number }): MapEvent
             if (lastBeatId !== chargeBeatId) {
               lastBeatId = chargeBeatId;
               spawnSparks(9, -0.09, 0.12);
+              onAction?.("buffalo-charge");
             }
 
             const c = smoothstep01((localT - 1.15) / 0.9);
@@ -432,6 +436,7 @@ export function createProjectNoneXEvent(options: { surfaceY: number }): MapEvent
                 origin.z,
                 hitsOnCurrentTower === 2 ? 0xfbbf24 : 0x38bdf8,
               );
+              onAction?.(hitsOnCurrentTower === 2 ? "tower-collapse" : "buffalo-ram");
             }
 
             const p = (localT - 2.55) / 0.8;

@@ -14,7 +14,7 @@ import { useEventSound } from "./useEventSound";
 import { useSecretEvents } from "./useSecretEvents";
 import { SecretCodex } from "./SecretCodex";
 import { getMapEventById } from "../scene/events/eventRegistry";
-import type { MapEventId } from "../scene/events/types";
+import type { MapEventActionCue, MapEventId } from "../scene/events/types";
 import { CharacterGuides, ENABLE_EXPLAINER_SPEECH_BUBBLE } from "./CharacterGuides";
 import { initialsFor } from "./PinCard";
 import { resolveStudentPortrait } from "./studentPortrait";
@@ -112,15 +112,25 @@ export function MapPreview() {
   const eventSound = useEventSound();
   const secrets = useSecretEvents();
   const [activeMapEventId, setActiveMapEventId] = useState<MapEventId | null>(null);
+  const activeMapEventIdRef = useRef<MapEventId | null>(null);
+  activeMapEventIdRef.current = activeMapEventId;
   const [spawnedMapEvent, setSpawnedMapEvent] = useState<{ id: MapEventId; seq: number } | null>(null);
   const activeMapEvent = useMemo(() => getMapEventById(activeMapEventId), [activeMapEventId]);
   const handleMapEventSpawn = useCallback((id: MapEventId) => {
     const descriptor = getMapEventById(id);
     if (!descriptor) return;
-    eventSound.playSpawn(descriptor.soundKind);
+    // Overview map stays silent; only notify the hamster guide reaction
     setSpawnedMapEvent((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }));
+  }, []);
+  const handleMapEventAction = useCallback((id: MapEventId, cue: MapEventActionCue) => {
+    // Strictly zoom-only: play live animation SFX only when this event is clicked & focused
+    if (currentGroup.current !== null || activeMapEventIdRef.current !== id) return;
+    eventSound.playAction(cue);
   }, [eventSound]);
-  const dismissMapEvent = useCallback(() => setActiveMapEventId(null), []);
+  const dismissMapEvent = useCallback(() => {
+    eventSound.stopActive();
+    setActiveMapEventId(null);
+  }, [eventSound]);
   const [dismissal, setDismissal] = useState({ request: 0, animate: false });
   const [awardFocus, setAwardFocus] = useState<{ request: number; kidId: string; animate: boolean } | null>(null);
   const [guidingTap, setGuidingTap] = useState(false);
@@ -246,6 +256,7 @@ export function MapPreview() {
     const next = groups.find((item) => item.leadKidId === selection.kidId);
     if (!next) { clear(); return; }
     if (currentGroup.current !== next.id) {
+      eventSound.stopActive();
       setActiveMapEventId(null);
       groupInvoker.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       currentGroup.current = next.id;
@@ -258,7 +269,7 @@ export function MapPreview() {
       pendingGroupClose.current = false;
     }
     setAnchor(selection);
-  }, [groups, clear]);
+  }, [groups, clear, eventSound]);
   const fail = useCallback((reason: MapFailure) => {
     console.warn("[map] unavailable:", reason);
     setFailed(reason);
@@ -366,7 +377,7 @@ export function MapPreview() {
         if (activeMapEventId && !group) {
           event.preventDefault();
           event.stopPropagation();
-          setActiveMapEventId(null);
+          dismissMapEvent();
           return;
         }
         if (!group) return;
@@ -419,6 +430,7 @@ export function MapPreview() {
               onAwardSelection={onSelection} onAwardDismissRequest={closeGroup} awardDismissal={dismissal}
               awardFocus={awardFocus} onMapEventSelect={handleMapEventSelect}
               onMapEventSpawn={handleMapEventSpawn}
+              onMapEventAction={handleMapEventAction}
               onMapEventDismiss={dismissMapEvent}
               activeMapEventId={activeMapEventId} />
           </Suspense>
@@ -449,6 +461,7 @@ export function MapPreview() {
         const destination = guideNavigation(target, groups, guideDataset);
         if (!destination) return;
         cancelGuideWalkthrough();
+        dismissMapEvent();
         if (failed) {
           // Fallback when the map is unavailable: open the profile directly without camera zoom.
           clear(); setDirect(true);

@@ -3,7 +3,7 @@ import { projectLngLat } from "../../geo/project";
 import { ESCAPE_ROLLING_EVENT_DESCRIPTOR } from "./eventRegistry";
 import { createEscapeRollingModel } from "./escapeRollingModel";
 import { createPulseRing, createStarSparkTexture } from "./eventVfx";
-import type { MapEventActor, MapEventLifecycle, MapEventUpdateContext } from "./types";
+import type { MapEventActionCue, MapEventActor, MapEventLifecycle, MapEventUpdateContext } from "./types";
 
 /** Open coastal spot west-southwest of Bangkok (TH-10) pin so the steaming hotpot stands clear. */
 export const ESCAPE_ROLLING_COORDS = { lng: 100.12, lat: 13.66 } as const;
@@ -45,8 +45,11 @@ function easeOutBack(t: number): number {
   return 1 + c3 * Math.pow(c - 1, 3) + c1 * Math.pow(c - 1, 2);
 }
 
-export function createEscapeRollingEvent(options: { surfaceY: number }): MapEventActor {
-  const { surfaceY } = options;
+export function createEscapeRollingEvent(options: {
+  surfaceY: number;
+  onAction?: (cue: MapEventActionCue) => void;
+}): MapEventActor {
+  const { surfaceY, onAction } = options;
   const root = new THREE.Group();
   root.name = "map-event-escape-rolling";
   root.visible = false;
@@ -324,6 +327,7 @@ export function createEscapeRollingEvent(options: { surfaceY: number }): MapEven
           if (lastJumpBeat !== jumpIndex) {
             lastJumpBeat = jumpIndex;
             spawnSparks(6, meatballX, 0.2, meatballZ);
+            onAction?.("meatball-jump");
           }
 
           if (phaseElapsed >= ACTIVE_DURATION_SEC && !ctx.holdExit) {

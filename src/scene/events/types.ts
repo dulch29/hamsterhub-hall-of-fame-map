@@ -15,6 +15,21 @@ export type MapEventId =
 
 export type MapEventSoundKind = "car-horn" | "game-blip" | "katana-slash" | "rts-cannon" | "hotpot-boing";
 
+export type MapEventActionCue =
+  | "katana-swing-1"
+  | "katana-swing-2"
+  | "katana-finisher"
+  | "monster-swap"
+  | "car-drive-purr"
+  | "car-arrive"
+  | "game-tap"
+  | "game-panic"
+  | "game-victory"
+  | "buffalo-charge"
+  | "buffalo-ram"
+  | "tower-collapse"
+  | "meatball-jump";
+
 export type MapEventLifecycle = "idle" | "entering" | "active" | "exiting" | "finished";
 
 export interface MapEventSpawnReaction {

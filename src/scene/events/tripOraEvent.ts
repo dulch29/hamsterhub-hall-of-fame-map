@@ -3,7 +3,7 @@ import { projectLngLat } from "../../geo/project";
 import { TRIPORA_EVENT_DESCRIPTOR } from "./eventRegistry";
 import { createPulseRing, createStarSparkTexture } from "./eventVfx";
 import { createTripOraCarModel } from "./tripOraCarModel";
-import type { MapEventActor, MapEventLifecycle, MapEventUpdateContext } from "./types";
+import type { MapEventActionCue, MapEventActor, MapEventLifecycle, MapEventUpdateContext } from "./types";
 
 /**
  * Real overland corridor waypoints from Hat Yai / Songkhla (TH-90) to Bangkok (TH-10).
@@ -57,8 +57,11 @@ function easeOutBack(t: number): number {
   return 1 + c3 * Math.pow(c - 1, 3) + c1 * Math.pow(c - 1, 2);
 }
 
-export function createTripOraEvent(options: { surfaceY: number }): MapEventActor {
-  const { surfaceY } = options;
+export function createTripOraEvent(options: {
+  surfaceY: number;
+  onAction?: (cue: MapEventActionCue) => void;
+}): MapEventActor {
+  const { surfaceY, onAction } = options;
   const root = new THREE.Group();
   root.name = "map-event-trip-ora";
   root.visible = false;
@@ -187,6 +190,7 @@ export function createTripOraEvent(options: { surfaceY: number }): MapEventActor
   let hoverAmount = 0;
   let clickJumpTimer = 0;
   let puffTimer = 0;
+  let engineCueTimer = 0;
   let wasReducedMotion = false;
 
   // Reusable scratch vectors (zero per-frame allocations)
@@ -268,6 +272,7 @@ export function createTripOraEvent(options: { surfaceY: number }): MapEventActor
       bankAngle = 0;
       clickJumpTimer = 0;
       puffTimer = 0;
+      engineCueTimer = 0;
       root.visible = true;
       rig.root.scale.setScalar(0.01);
       resetHopAndBody();
@@ -284,6 +289,7 @@ export function createTripOraEvent(options: { surfaceY: number }): MapEventActor
       hoverAmount = 0;
       clickJumpTimer = 0;
       puffTimer = 0;
+      engineCueTimer = 0;
       root.visible = false;
       pulseRing.reset();
       updateParticles(0, true);
@@ -390,9 +396,16 @@ export function createTripOraEvent(options: { surfaceY: number }): MapEventActor
               );
             }
 
+            engineCueTimer += dt;
+            if (engineCueTimer >= 0.48) {
+              engineCueTimer = 0;
+              onAction?.("car-drive-purr");
+            }
+
             if (t >= 1) {
               subPhase = "arrival";
               phaseElapsed = 0;
+              onAction?.("car-arrive");
               pulseRing.trigger(rig.root.position.x, rig.root.position.y + 0.02, rig.root.position.z, 0xfbbf24);
               spawnBurst(10);
             }
