@@ -766,3 +766,117 @@
   .guide-promo__card-title { font-size: 12px; }
   .guide-promo__card-cta { font-size: 11px; }
 }
+
+/* Living Map Event mini video preview & action buttons inside Hamster's reaction card */
+.guide-event__video-wrap {
+  margin-top: 2px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(186, 214, 240, 0.22);
+  background: #060e1c;
+  aspect-ratio: 16 / 9;
+}
+.guide-event__video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.guide-event__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.guide-event__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out, transform 120ms ease-out;
+}
+.guide-event__action:active {
+  transform: scale(0.98);
+}
+.guide-event__action:focus-visible {
+  outline: 2px solid #5eead4;
+  outline-offset: 2px;
+}
+.guide-event__action--primary {
+  background: rgba(94, 234, 212, 0.14);
+  border: 1px solid rgba(94, 234, 212, 0.44);
+  color: #5eead4;
+}
+.guide-event__action--primary:hover {
+  background: rgba(94, 234, 212, 0.24);
+  border-color: #5eead4;
+  color: #ccfbf1;
+}
+.guide-event__action--secondary {
+  background: rgba(20, 41, 70, 0.72);
+  border: 1px solid rgba(186, 214, 240, 0.28);
+  color: #f1f5f9;
+}
+.guide-event__action--secondary:hover {
+  background: rgba(26, 54, 92, 0.92);
+  border-color: rgba(186, 214, 240, 0.56);
+  color: #ffffff;
+}
+
+/* Accessible 3D map event overlay layer & floating hit button */
+.map-events {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  overflow: hidden;
+}
+.map-event-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  pointer-events: auto;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+.map-event-marker:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 2px;
+}
+.map-event-marker__label {
+  margin-top: -22px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(186, 214, 240, 0.34);
+  background: rgba(13, 27, 48, 0.94);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(3px);
+  pointer-events: none;
+  transition: opacity 140ms ease-out, transform 140ms ease-out;
+}
+.map-event-marker:hover .map-event-marker__label,
+.map-event-marker:focus-visible .map-event-marker__label {
+  opacity: 1;
+  transform: translateY(0);
+}

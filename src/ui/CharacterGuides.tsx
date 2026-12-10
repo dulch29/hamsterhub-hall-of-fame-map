@@ -41,6 +41,8 @@ import { useTypewriter } from "./typewriter";
 import { useGuideChat } from "./useGuideChat";
 import { guideNavigation } from "../guide/navigation";
 import type { GuideDataset, GuideTarget } from "../guide/contract";
+import { resolveEventGuideTarget } from "../scene/events/eventRegistry";
+import type { MapEventDescriptor } from "../scene/events/types";
 
 export const ENABLE_ORANGE_HAMSTER = false;
 export const ENABLE_EXPLAINER_SPEECH_BUBBLE = false;
@@ -249,13 +251,15 @@ function renderIntroText(template: string) {
   ));
 }
 
-export function CharacterGuides({ groups, group, studentId, competitionId, student, showAll, anchor, exiting, dataset, onTarget, guidingTap, onDialogueDone, fireworkSignal: _fireworkSignal = 0 }: {
+export function CharacterGuides({ groups, group, studentId, competitionId, student, showAll, anchor, exiting, dataset, onTarget, guidingTap, onDialogueDone, fireworkSignal: _fireworkSignal = 0, activeMapEvent = null, onDismissMapEvent }: {
   groups: AwardGroup[]; group?: AwardGroup; studentId: string | null; competitionId: string | null;
   student?: StudentPresenterInfo | null;
   showAll: boolean; anchor: AwardSelection | null; exiting: boolean;
   dataset: GuideDataset; onTarget: (target: GuideTarget) => void;
   guidingTap?: boolean; onDialogueDone?: (stage: "province" | "student" | "presentation") => void;
   fireworkSignal?: number;
+  activeMapEvent?: MapEventDescriptor | null;
+  onDismissMapEvent?: () => void;
 }) {
   // Only the hamster is on screen at first; tapping it opens the chat bar anchored directly to where it stands.
   const [open, setOpen] = useState(false);
@@ -901,8 +905,8 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
       return ms;
     };
 
-    // When chat is open, user is dragging Guide, intro speech is active, or a promo pitch is visible, keep it stationary.
-    if (open || dragging || !introDone || hasActivePromo) {
+    // When chat is open, user is dragging Guide, intro speech is active, or a promo/event pitch is visible, keep it stationary.
+    if (open || dragging || !introDone || hasActivePromo || Boolean(activeMapEvent)) {
       setIdleBehavior("breathe");
       return;
     }
@@ -987,7 +991,7 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
       window.clearTimeout(timer);
       window.clearTimeout(behaviorTimer);
     };
-  }, [open, group, paused, hidden, runningToFight, fighting, dragging, introDone, hasActivePromo]);
+  }, [open, group, paused, hidden, runningToFight, fighting, dragging, introDone, hasActivePromo, activeMapEvent]);
 
   useEffect(() => {
     if (!wander.moving) { setStep(0); return; }
@@ -1190,6 +1194,26 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
     setDragging(false);
   };
 
+  useEffect(() => {
+    if (!activeMapEvent) return;
+    setOpen(false);
+    setHelp(false);
+    if (launcher.current) {
+      const matrix = new DOMMatrixReadOnly(getComputedStyle(launcher.current).transform);
+      const liveX = Math.round(matrix.e);
+      const liveY = Math.round(matrix.f);
+      position.current = { x: liveX, y: liveY };
+      setWander((v) => ({ ...v, x: liveX, y: liveY, dx: 0, dy: 0, ms: 0, moving: false }));
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onDismissMapEvent?.();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeMapEvent, onDismissMapEvent]);
+
   const isHoverIdle = guideHovered && !pointerDown && !dragging && !wander.moving && !open && !racing && !runningToFight;
   const rawGuidePose = dragging
     ? (script.events.drag.pose !== "auto" ? script.events.drag.pose : "roll")
@@ -1208,7 +1232,9 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
         idlePose: idlePoseForBehavior(idleBehavior),
       });
   const guidePose = (!dragging && !wander.moving && !racing && !runningToFight && !startled)
-    ? (isHoverIdle && script.events.hover.pose !== "auto"
+    ? (activeMapEvent && !open && !spawning
+      ? activeMapEvent.pose
+      : isHoverIdle && script.events.hover.pose !== "auto"
       ? script.events.hover.pose
       : introVisible && !open && !spawning && script.events.intro.pose !== "auto"
         ? script.events.intro.pose
@@ -1326,7 +1352,13 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
     : null;
   const panelAnchor = anchoredPanel(launcher.current, wander, viewportMetrics.vvHeight, viewportMetrics.keyboardInset, stageAnchor);
   const promoAnchor = anchoredPromo(launcher.current, wander, viewportMetrics.vvHeight);
-  const showPromoBubble = Boolean(activePromo && !open && !guideOnStage && !dragging && !runningToFight);
+  const showMapEventBubble = Boolean(activeMapEvent && !open && !guideOnStage && !dragging && !runningToFight);
+  const mapEventTyped = useTypewriter(
+    showMapEventBubble && activeMapEvent ? activeMapEvent.dialogue : "",
+    { instant: paused || hidden },
+  );
+  const mapEventTarget = activeMapEvent ? resolveEventGuideTarget(activeMapEvent, groups, dataset) : null;
+  const showPromoBubble = Boolean(activePromo && !showMapEventBubble && !open && !guideOnStage && !dragging && !runningToFight);
 
   return <aside className="character-guides" aria-label="ผู้ช่วยสำรวจ Hall of Fame"
     style={{ "--vv-height": `${viewportMetrics.vvHeight}px`, "--vv-keyboard": `${viewportMetrics.keyboardInset}px` } as CSSProperties}
@@ -1365,7 +1397,7 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
           {renderIntroText(script.events.intro.text)}
         </span>
       )}
-      {isHoverIdle && !introVisible && !showPromoBubble && (
+      {isHoverIdle && !introVisible && !showPromoBubble && !showMapEventBubble && (
         <span className="guide-hover-bubble" aria-hidden="true">
           {script.events.hover.text ? script.events.hover.text : (
             <>
@@ -1379,6 +1411,88 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
       <img src={mascotSpritePath(primaryMascot, guidePose)} alt="" draggable={false}
         style={{ transform: `scaleX(${wander.face})` }} />
     </button>
+    {showMapEventBubble && activeMapEvent && (
+      <div
+        key={activeMapEvent.id}
+        className="guide-promo guide-event"
+        data-map-event-bubble={activeMapEvent.id}
+        role="region"
+        aria-live="polite"
+        aria-label={`แนะนำ ${activeMapEvent.title}`}
+        data-placement={promoAnchor.placement}
+        style={promoAnchor.style}
+      >
+        <div className="guide-promo__text-box">
+          <p className="guide-promo__text">
+            {renderHighlightedCaption(
+              mapEventTyped.text,
+              activeMapEvent.dialogue,
+              activeMapEvent.highlights.map((text) => ({
+                text,
+                className: "guide-chat__intro-highlight",
+              })),
+            )}
+          </p>
+        </div>
+        <div className="guide-promo__link-card">
+          <div className="guide-promo__card-head">
+            <span className="guide-promo__category">{activeMapEvent.badge}</span>
+            <button
+              type="button"
+              className="guide-promo__close"
+              aria-label="ปิดแนะนำกิจกรรม"
+              onClick={onDismissMapEvent}
+            >
+              ×
+            </button>
+          </div>
+          <span className="guide-promo__card-title">{activeMapEvent.title}</span>
+          {activeMapEvent.videoUrl && (
+            <div className="guide-event__video-wrap">
+              <video
+                className="guide-event__video"
+                src={activeMapEvent.videoUrl}
+                poster={activeMapEvent.videoPosterUrl}
+                controls
+                muted
+                loop
+                playsInline
+                autoPlay={
+                  !paused &&
+                  !hidden &&
+                  !(typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches)
+                }
+                preload="metadata"
+                aria-label={`คลิปตัวอย่างเกม ${activeMapEvent.title}`}
+              />
+            </div>
+          )}
+          <div className="guide-event__actions">
+            {mapEventTarget && (
+              <button
+                type="button"
+                className="guide-event__action guide-event__action--primary"
+                onClick={() => {
+                  onTarget(mapEventTarget);
+                  onDismissMapEvent?.();
+                }}
+              >
+                {activeMapEvent.mapPinLabel}
+              </button>
+            )}
+            <a
+              className="guide-event__action guide-event__action--secondary"
+              href={activeMapEvent.externalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>{activeMapEvent.externalLabel}</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    )}
     {showPromoBubble && activePromo && (
       <div
         key={activePromo.key}

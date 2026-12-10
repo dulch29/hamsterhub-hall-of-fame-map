@@ -19,6 +19,8 @@ import {
 import { decorateAward } from "./awardDecoration";
 import { createAwardBeacons } from "./awardBeacon";
 import { createBuildingFireworks } from "./fireworks";
+import { createMapEventManager } from "./events/mapEventManager";
+import type { MapEventId } from "./events/types";
 import { landingHeight, prepareLandingCamera, LANDING_DURATION } from "./provinceLanding";
 import { createProvinceGeometry } from "./provinceGeometry";
 import type { MapFailure } from "./mapFailure";
@@ -39,6 +41,8 @@ type Props = {
   onAwardDismissRequest?: (animate: boolean) => void;
   awardDismissal?: { request: number; animate: boolean };
   awardFocus?: { request: number; kidId: string; animate: boolean } | null;
+  onMapEventSelect?: (eventId: MapEventId) => void;
+  activeMapEventId?: MapEventId | null;
 };
 const mapPoint = (lng: number, lat: number) => {
   const point = projectLngLat({ lng, lat });
@@ -58,6 +62,7 @@ export default function ThailandMap(props: Props) {
     pauseAwards: (paused: boolean) => void;
     dismissAward: (animate: boolean) => void;
     focusAward: (kidId: string, animate: boolean) => void;
+    pinMapEvent: (id: MapEventId | null) => void;
   } | null>(null);
   const updateKids = useRef<((kids: readonly Kid[]) => void) | null>(null);
   useEffect(() => {
@@ -84,6 +89,9 @@ export default function ThailandMap(props: Props) {
     const labels = document.createElement("div");
     labels.className = "map-markers";
     element.append(labels);
+    const eventLayer = document.createElement("div");
+    eventLayer.className = "map-events";
+    element.append(eventLayer);
     const status = document.createElement("span");
     status.className = "map-status";
     status.setAttribute("aria-live", "polite");
@@ -278,6 +286,7 @@ export default function ThailandMap(props: Props) {
     const awards = props.preview ? createAwards(scene) : null;
     const beacons = props.preview ? createAwardBeacons(element) : null;
     const fireworks = props.preview ? createBuildingFireworks(scene) : null;
+    const mapEvents = props.preview ? createMapEventManager(scene, { surfaceY: 0.24 }) : null;
     let fireworkTimer = 0;
     let awardPlacements: AwardPlacement[] = [];
     let awardFrame = 0;
@@ -788,12 +797,25 @@ export default function ThailandMap(props: Props) {
       restoreFanPageFocus = false;
       updateAwardMatrices();
       beacons?.update(awardPlacements, (id) => .24 + (provinceGroups.get(kidProvinces.get(id)!)?.position.y ?? 0), camera, width, height);
+      if (reducedMotion.matches) {
+        mapEvents?.update({ dtSec: 0, timeSec: 0, paused: true, reducedMotion: true });
+      }
+      mapEvents?.syncOverlayButtons(eventLayer, camera, width, height, selectMapEvent);
       if (sceneDirty) {
         renderer.render(scene, camera);
         sceneDirty = false;
       }
       if ((awardsTurning || (!awardsPaused && selectedPinId === null)) && !awardFrame && !document.hidden && !reducedMotion.matches)
         awardFrame = requestAnimationFrame(tickAwards);
+    };
+    const selectMapEvent = (eventId: MapEventId) => {
+      mapEvents?.triggerClick(eventId);
+      callbacks.current.onMapEventSelect?.(eventId);
+      sceneDirty = true;
+      if (!awardFrame && !stopped && !contextLost && !reducedMotion.matches && !document.hidden) {
+        awardFrame = requestAnimationFrame(tickAwards);
+      }
+      requestDraw();
     };
     const requestDraw = () => {
       if (stopped || contextLost) return;
@@ -811,7 +833,8 @@ export default function ThailandMap(props: Props) {
     const tickAwards = (now: number) => {
       awardFrame = 0;
       const fireworksActive = fireworks?.active() ?? false;
-      if (stopped || contextLost || reducedMotion.matches || document.hidden || (awardsPaused && !awardsTurning && !fireworksActive)) {
+      const mapEventsPaused = awardsPaused || selectedPinId !== null;
+      if (stopped || contextLost || reducedMotion.matches || document.hidden || (awardsPaused && !awardsTurning && !fireworksActive && !mapEvents)) {
         lastAwardFrame = null;
         return;
       }
@@ -824,16 +847,23 @@ export default function ThailandMap(props: Props) {
       if (!awardsPaused) awardTime += dtMs;
       lastAwardFrame = now;
       const stillBursting = fireworks?.update(dtMs / 1000) ?? false;
-      const activeMotion = awardsTurning || stillBursting;
+      const eventsActive = mapEvents?.update({
+        dtSec: dtMs / 1000,
+        timeSec: now / 1000,
+        paused: mapEventsPaused,
+        reducedMotion: reducedMotion.matches,
+      }) ?? false;
+      const activeMotion = awardsTurning || stillBursting || eventsActive;
       if (!activeMotion && selectedPinId !== null) {
         lastAwardFrame = null;
         return;
       }
       // Camera/landing frames also render awards; idle motion is throttled (~24 FPS) and pauses while reading a card.
-      if (landingComplete && !movingCamera && (awardPlacements.length || stillBursting) && !frame) {
+      if (landingComplete && !movingCamera && (awardPlacements.length || stillBursting || eventsActive) && !frame) {
         if (activeMotion || now - lastIdleRender >= IDLE_FRAME_MS) {
           lastIdleRender = now;
           updateAwardMatrices();
+          mapEvents?.syncOverlayButtons(eventLayer, camera, width, height, selectMapEvent);
           renderer.render(scene, camera);
         }
       }
@@ -847,7 +877,7 @@ export default function ThailandMap(props: Props) {
       cancelAnimationFrame(awardFrame);
       awardFrame = 0;
       lastAwardFrame = null;
-      const playing = !!awards && !contextLost && !awardsPaused && !reducedMotion.matches && !document.hidden;
+      const playing = (!!awards || !!mapEvents) && !contextLost && !awardsPaused && !reducedMotion.matches && !document.hidden;
       element.dataset.awardMotion = playing ? "playing" : "paused";
       if (reducedMotion.matches) awardTime = 0;
       requestDraw();
@@ -910,16 +940,49 @@ export default function ThailandMap(props: Props) {
     const backgroundMove = (event: PointerEvent) => {
       if (backgroundPointer && Math.hypot(event.clientX - backgroundPointer.x, event.clientY - backgroundPointer.y) > 6)
         backgroundPointer = null;
+      if (mapEvents && !movingCamera && !backgroundPointer && event.pointerType !== "touch") {
+        const hovered = mapEvents.hover(
+          event.clientX,
+          event.clientY,
+          renderer.domElement.getBoundingClientRect(),
+          camera,
+        );
+        renderer.domElement.style.cursor = hovered.descriptor ? "pointer" : "";
+        if (hovered.changed) {
+          sceneDirty = true;
+          requestDraw();
+        }
+      }
+    };
+    const backgroundLeave = () => {
+      if (mapEvents?.clearHover()) {
+        renderer.domElement.style.cursor = "";
+        sceneDirty = true;
+        requestDraw();
+      }
     };
     const backgroundCancel = () => { backgroundPointer = null; };
     const backgroundClick = (event: MouseEvent) => {
       if (props.preview && (!backgroundPointer
         || Math.hypot(event.clientX - backgroundPointer.x, event.clientY - backgroundPointer.y) > 6)) return;
       backgroundPointer = null;
+      if (mapEvents) {
+        const hit = mapEvents.pick(
+          event.clientX,
+          event.clientY,
+          renderer.domElement.getBoundingClientRect(),
+          camera,
+        );
+        if (hit) {
+          selectMapEvent(hit.id);
+          return;
+        }
+      }
       dismissBackground();
     };
     renderer.domElement.addEventListener("pointerdown", backgroundDown);
     renderer.domElement.addEventListener("pointermove", backgroundMove);
+    renderer.domElement.addEventListener("pointerleave", backgroundLeave);
     renderer.domElement.addEventListener("pointercancel", backgroundCancel);
     renderer.domElement.addEventListener("click", backgroundClick);
     const motionPreferenceChanged = () => {
@@ -988,6 +1051,7 @@ export default function ThailandMap(props: Props) {
       setRecovering(true);
       controls.enabled = false;
       labels.inert = true;
+      eventLayer.inert = true;
       finishLanding();
       finishCamera?.();
       stopCamera();
@@ -1005,6 +1069,7 @@ export default function ThailandMap(props: Props) {
       setRecovering(false);
       controls.enabled = true;
       labels.inert = false;
+      eventLayer.inert = false;
       sceneDirty = true;
       syncAwardMotion();
     };
@@ -1117,6 +1182,9 @@ export default function ThailandMap(props: Props) {
       focusAward: (kidId, animate) => {
         if (props.preview) selectAwardById(kidId, animate);
       },
+      pinMapEvent: (id) => {
+        mapEvents?.setPinnedEvent(id);
+      },
       zoom: (factor, animate) => {
         if (!selectedPinId) awardReturnView = null;
         moveCamera(camera.position.clone(), controls.target.clone(),
@@ -1170,19 +1238,23 @@ export default function ThailandMap(props: Props) {
       stage.removeEventListener("keydown", dismissPin);
       renderer.domElement.removeEventListener("pointerdown", backgroundDown);
       renderer.domElement.removeEventListener("pointermove", backgroundMove);
+      renderer.domElement.removeEventListener("pointerleave", backgroundLeave);
       renderer.domElement.removeEventListener("pointercancel", backgroundCancel);
       renderer.domElement.removeEventListener("click", backgroundClick);
+      renderer.domElement.style.cursor = "";
       renderer.domElement.removeEventListener("webglcontextlost", lost);
       renderer.domElement.removeEventListener("webglcontextrestored", restored);
       pinMesh.dispose();
       beacons?.dispose();
       fireworks?.dispose();
+      mapEvents?.dispose();
       awards?.dispose();
       resources.forEach((r) => r.dispose());
       if (!contextLost) renderer.forceContextLoss();
       renderer.dispose();
       renderer.domElement.remove();
       labels.remove();
+      eventLayer.remove();
       status.remove();
       actions.current = null;
       updateKids.current = null;
@@ -1197,6 +1269,9 @@ export default function ThailandMap(props: Props) {
   useEffect(() => {
     if (props.awardFocus?.request) actions.current?.focusAward(props.awardFocus.kidId, props.awardFocus.animate);
   }, [props.awardFocus]);
+  useEffect(() => {
+    actions.current?.pinMapEvent(props.activeMapEventId ?? null);
+  }, [props.activeMapEventId]);
   useEffect(() => { actions.current?.pauseAwards(motionPaused); }, [motionPaused]);
   useEffect(() => {
     const stage = host.current?.parentElement;

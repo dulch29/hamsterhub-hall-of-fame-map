@@ -1,0 +1,192 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import * as THREE from "three";
+import { projectLngLat } from "../../geo/project";
+import type { AwardGroup } from "../../data/demoAwards";
+import type { Kid, Project } from "../../types";
+import {
+  THE_LAST_HOST_EVENT_DESCRIPTOR,
+  getMapEventById,
+  resolveEventGuideTarget,
+} from "./eventRegistry";
+import { createMapEventManager } from "./mapEventManager";
+import { createTheLastHostEvent, THE_LAST_HOST_COORDS } from "./theLastHostEvent";
+
+function makeProject(id: string, title: string): Project {
+  return {
+    id,
+    title,
+    thumbnailUrl: null,
+    shortDescription: "Co-op puzzle game on Roblox",
+    url: "https://example.com/the-last-host",
+    createdAt: "2026-01-01",
+  };
+}
+
+function makeKid(overrides: Partial<Kid> & { id: string; province: Kid["province"] }): Kid {
+  const { id, province, ...rest } = overrides;
+  return {
+    id,
+    displayName: "Test Maker",
+    nickname: "ปัณณ์",
+    avatarUrl: null,
+    province,
+    showOnMap: true,
+    profileUrl: "https://example.com/maker",
+    projects: [],
+    featuredProjectId: null,
+    featuredProject: null,
+    ...rest,
+  };
+}
+
+function makeGroup(province: Kid["province"], kid: Kid): AwardGroup {
+  return {
+    id: province,
+    province,
+    leadKidId: kid.id,
+    awards: [
+      {
+        id: `award-${kid.id}`,
+        title: "National Software Contest (NSC) 2026",
+        style: "gold",
+        recipients: [kid],
+      },
+    ],
+  };
+}
+
+test("THE_LAST_HOST_COORDS projects cleanly onto Nakhon Si Thammarat (TH-80)", () => {
+  const p = projectLngLat(THE_LAST_HOST_COORDS);
+  assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y));
+  assert.ok(THE_LAST_HOST_COORDS.lat > 8.0 && THE_LAST_HOST_COORDS.lat < 9.0);
+});
+
+test("createTheLastHostEvent cycles through focused -> panic -> victory expressions, respects holdExit, and disposes cleanly", () => {
+  const actor = createTheLastHostEvent({ surfaceY: 0.24 });
+  assert.equal(actor.id, "the-last-host-roblox");
+  assert.equal(actor.state, "idle");
+  assert.equal(actor.isInteractive(), false);
+  assert.ok(actor.hitTargets.length > 0);
+
+  actor.start();
+  assert.equal(actor.state, "entering");
+  assert.equal(actor.isInteractive(), true);
+
+  const seenExpressions = new Set<string>();
+  let t = 0;
+  // Advance through enter (0.45s) + 16s active session while holding exit
+  for (let i = 0; i < 360; i++) {
+    t += 0.05;
+    actor.update({ dtSec: 0.05, timeSec: t, paused: false, reducedMotion: false, holdExit: true });
+    seenExpressions.add(actor.getExpression());
+  }
+  assert.ok(seenExpressions.has("focused"), "should display focused gameplay expression");
+  assert.ok(seenExpressions.has("panic"), "should display panic/boss-dodge expression");
+  assert.ok(seenExpressions.has("victory"), "should display victory expression");
+  assert.equal(actor.state, "active", "holdExit keeps Noob on map while reading bubble");
+
+  // Release holdExit -> exits cleanly
+  for (let i = 0; i < 30; i++) {
+    t += 0.05;
+    actor.update({ dtSec: 0.05, timeSec: t, paused: false, reducedMotion: false, holdExit: false });
+  }
+  assert.equal(actor.state, "finished");
+  assert.equal(actor.isInteractive(), false);
+  assert.doesNotThrow(() => actor.dispose());
+});
+
+test("clicking The Last Host Noob while paused triggers victory reaction without upward drift", () => {
+  const actor = createTheLastHostEvent({ surfaceY: 0.24 });
+  actor.start();
+  for (let i = 0; i < 15; i++) {
+    actor.update({ dtSec: 0.05, timeSec: i * 0.05, paused: false, reducedMotion: false });
+  }
+
+  const baseAnchor = actor.getWorldAnchor(new THREE.Vector3()).clone();
+  actor.triggerClick();
+  assert.equal(actor.getExpression(), "victory");
+
+  let maxY = baseAnchor.y;
+  for (let i = 0; i < 40; i++) {
+    actor.update({ dtSec: 0.05, timeSec: 1 + i * 0.05, paused: true, reducedMotion: false });
+    const curr = actor.getWorldAnchor(new THREE.Vector3());
+    maxY = Math.max(maxY, curr.y);
+  }
+  const settled = actor.getWorldAnchor(new THREE.Vector3());
+  assert.ok(maxY > baseAnchor.y + 0.05, "Noob should hop on click");
+  assert.ok(maxY < baseAnchor.y + 0.25, "hop height must stay bounded");
+  assert.ok(Math.abs(settled.y - baseAnchor.y) < 0.001, "Noob must land cleanly back at base y");
+  actor.dispose();
+});
+
+test("createMapEventManager alternates turns between trip-ora-car and the-last-host-roblox", () => {
+  const scene = new THREE.Scene();
+  const manager = createMapEventManager(scene, {
+    surfaceY: 0.24,
+    initialDelaySec: 0.1,
+    cooldownSec: 0.3,
+  });
+
+  let t = 0;
+  const order: string[] = [];
+  let prev: string | null = null;
+  // Simulate ~46 seconds total to cover Turn 1 (TripOra) -> cooldown -> Turn 2 (The Last Host) -> cooldown -> Turn 3 (TripOra)
+  for (let i = 0; i < 950; i++) {
+    t += 0.05;
+    manager.update({ dtSec: 0.05, timeSec: t, paused: false, reducedMotion: false });
+    const active = manager.getActiveEventId();
+    if (active && active !== prev) {
+      order.push(active);
+      prev = active;
+    } else if (!active) {
+      prev = null;
+    }
+    if (order.length >= 3) break;
+  }
+
+  assert.deepEqual(order.slice(0, 3), [
+    "trip-ora-car",
+    "the-last-host-roblox",
+    "trip-ora-car",
+  ]);
+  manager.dispose();
+});
+
+test("getMapEventById and resolveEventGuideTarget resolve The Last Host project or TH-80 fallback", () => {
+  const desc = getMapEventById("the-last-host-roblox");
+  assert.equal(desc?.title, "The Last Host");
+  assert.equal(desc?.videoUrl, "/projects/the-last-host/video.mp4");
+
+  const kidWithProject = makeKid({
+    id: "maker-pan",
+    province: "TH-80",
+    projects: [makeProject("project-the-last-host", "The Last Host")],
+  });
+  const targetProject = resolveEventGuideTarget(
+    THE_LAST_HOST_EVENT_DESCRIPTOR,
+    [makeGroup("TH-80", kidWithProject)],
+    "review",
+  );
+  assert.deepEqual(targetProject, {
+    kind: "project",
+    id: "project-the-last-host",
+    label: "The Last Host",
+  });
+
+  const kidFallback = makeKid({
+    id: "maker-nst",
+    province: "TH-80",
+    projects: [makeProject("proj-other", "Other")],
+  });
+  const targetProvince = resolveEventGuideTarget(
+    THE_LAST_HOST_EVENT_DESCRIPTOR,
+    [makeGroup("TH-80", kidFallback)],
+    "review",
+  );
+  assert.deepEqual(targetProvince, {
+    kind: "province",
+    id: "TH-80",
+    label: "The Last Host",
+  });
+});

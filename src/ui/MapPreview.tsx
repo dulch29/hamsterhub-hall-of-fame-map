@@ -10,6 +10,9 @@ import type { MapFailure } from "../scene/mapFailure";
 import { MapBoundary } from "./MapBoundary";
 import { AwardDiscovery } from "./AwardDiscovery";
 import { useBubbleSound } from "./useBubbleSound";
+import { useEventSound } from "./useEventSound";
+import { getMapEventById } from "../scene/events/eventRegistry";
+import type { MapEventId } from "../scene/events/types";
 import { CharacterGuides, ENABLE_EXPLAINER_SPEECH_BUBBLE } from "./CharacterGuides";
 import { initialsFor } from "./PinCard";
 import { resolveStudentPortrait } from "./studentPortrait";
@@ -75,6 +78,10 @@ export function MapPreview() {
   const recipientInvoker = useRef<HTMLButtonElement | null>(null);
   const restoreRecipientFocus = useRef(false);
   const sound = useBubbleSound();
+  const eventSound = useEventSound();
+  const [activeMapEventId, setActiveMapEventId] = useState<MapEventId | null>(null);
+  const activeMapEvent = useMemo(() => getMapEventById(activeMapEventId), [activeMapEventId]);
+  const dismissMapEvent = useCallback(() => setActiveMapEventId(null), []);
   const [dismissal, setDismissal] = useState({ request: 0, animate: false });
   const [awardFocus, setAwardFocus] = useState<{ request: number; kidId: string; animate: boolean } | null>(null);
   const [guidingTap, setGuidingTap] = useState(false);
@@ -191,6 +198,7 @@ export function MapPreview() {
     const next = groups.find((item) => item.leadKidId === selection.kidId);
     if (!next) { clear(); return; }
     if (currentGroup.current !== next.id) {
+      setActiveMapEventId(null);
       groupInvoker.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       currentGroup.current = next.id;
       setGroupId(next.id);
@@ -243,6 +251,16 @@ export function MapPreview() {
     else (groupInvoker.current?.isConnected ? groupInvoker.current
       : document.querySelector<HTMLElement>(".map-failure__province, .map-marker, .guide-launcher"))?.focus({ preventScroll: true });
   }, [clear, direct, failed]);
+  const handleMapEventSelect = useCallback((id: MapEventId) => {
+    const descriptor = getMapEventById(id);
+    if (!descriptor) return;
+    cancelGuideWalkthrough();
+    if (currentGroup.current !== null) {
+      completeGroupClose(true);
+    }
+    eventSound.play(descriptor.soundKind);
+    setActiveMapEventId(id);
+  }, [cancelGuideWalkthrough, completeGroupClose, eventSound]);
   useLayoutEffect(() => {
     // After a successful retry the Retry button is gone; keep keyboard focus on the page's persistent entry point.
     if (mapAttempt && !failed) document.querySelector<HTMLElement>(".guide-launcher")?.focus({ preventScroll: true });
@@ -339,7 +357,8 @@ export function MapPreview() {
               onFirework={() => setFireworkSignal((n) => n + 1)}
               onSelect={() => {}} onCluster={() => {}} onFailure={fail}
               onAwardSelection={onSelection} onAwardDismissRequest={closeGroup} awardDismissal={dismissal}
-              awardFocus={awardFocus} />
+              awardFocus={awardFocus} onMapEventSelect={handleMapEventSelect}
+              activeMapEventId={activeMapEventId} />
           </Suspense>
         </MapBoundary>
       ) : (
@@ -425,7 +444,8 @@ export function MapPreview() {
         }
       }} groups={groups} group={group} studentId={studentId} competitionId={competitionId}
         student={activeStudent} showAll={showAll} anchor={anchor} exiting={groupClosing || previewClosing}
-        guidingTap={guidingTap} onDialogueDone={handleDialogueDone} fireworkSignal={fireworkSignal} />
+        guidingTap={guidingTap} onDialogueDone={handleDialogueDone} fireworkSignal={fireworkSignal}
+        activeMapEvent={activeMapEvent} onDismissMapEvent={dismissMapEvent} />
     </main>
   );
 }
