@@ -27,6 +27,28 @@ const thailandMapModule = import("../scene/ThailandMap");
 const ThailandMap = lazy(() => thailandMapModule);
 const publicReview = import.meta.env.VITE_PUBLIC_REVIEW === 'true';
 
+const HOF_SESSION_CACHE_KEY = "hamsterhub:hof-sheets:v1";
+
+function readCachedSheetData(): { kids: Kid[]; groups: AwardGroup[] } | null {
+  if (typeof sessionStorage === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(HOF_SESSION_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { kids?: unknown; groups?: unknown } | null;
+    if (Array.isArray(parsed?.kids) && Array.isArray(parsed?.groups) && parsed.groups.length > 0) {
+      return { kids: parsed.kids as Kid[], groups: parsed.groups as AwardGroup[] };
+    }
+  } catch {}
+  return null;
+}
+
+function writeCachedSheetData(data: { kids: Kid[]; groups: AwardGroup[] }) {
+  if (typeof sessionStorage === "undefined") return;
+  try {
+    sessionStorage.setItem(HOF_SESSION_CACHE_KEY, JSON.stringify(data));
+  } catch {}
+}
+
 function MapLoading({ message = "Loading..." }: { message?: string }) {
   return (
     <p className="map-loading-text preview-message" role="status" aria-live="polite">
@@ -46,8 +68,12 @@ export function MapPreview() {
   const guideDataset: GuideDataset = localFixture ? 'review' : groupFixture ? 'group' : 'default';
   const [localData, setLocalData] = useState<ReturnType<typeof parseLocalPreview> | null>(null);
   const [localError, setLocalError] = useState(false);
-  const [sheetData, setSheetData] = useState<{ kids: Kid[]; groups: AwardGroup[] } | null>(null);
-  const [sheetPending, setSheetPending] = useState(!localFixture && !groupFixture);
+  const initialSheetData = useMemo(
+    () => (localFixture || groupFixture ? null : readCachedSheetData()),
+    [localFixture, groupFixture],
+  );
+  const [sheetData, setSheetData] = useState<{ kids: Kid[]; groups: AwardGroup[] } | null>(initialSheetData);
+  const [sheetPending, setSheetPending] = useState(!localFixture && !groupFixture && !initialSheetData);
   const demo = useMemo(() => createDiscoveryDemo(groupFixture), [groupFixture]);
   const empty = useMemo(() => ({ kids: [], groups: [] }), []);
   const { kids, groups } = localFixture
@@ -170,13 +196,15 @@ export function MapPreview() {
       setSheetPending(false);
       return;
     }
-    setSheetPending(true);
+    if (!initialSheetData) setSheetPending(true);
     const controller = new AbortController();
     void fetch('/api/hall-of-fame', { signal: controller.signal, cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : null))
       .then((value: { source?: string; kids?: unknown; groups?: unknown } | null) => {
         if (!controller.signal.aborted && value?.source === 'sheets' && Array.isArray(value.kids) && Array.isArray(value.groups)) {
-          setSheetData({ kids: value.kids as Kid[], groups: value.groups as AwardGroup[] });
+          const next = { kids: value.kids as Kid[], groups: value.groups as AwardGroup[] };
+          setSheetData(next);
+          writeCachedSheetData(next);
         }
       })
       .catch(() => {})
@@ -184,7 +212,7 @@ export function MapPreview() {
         if (!controller.signal.aborted) setSheetPending(false);
       });
     return () => controller.abort();
-  }, [localFixture, groupFixture]);
+  }, [localFixture, groupFixture, initialSheetData]);
   useEffect(() => {
     if (!localFixture) return;
     if (!import.meta.env.DEV && !publicReview) { setLocalError(true); return; }
@@ -363,7 +391,7 @@ export function MapPreview() {
             }}>{provinceNames[item.province]}<span>{provinceRecipients(item).length} คน</span></button></li>)}
         </ul>
         <button onClick={retryMap}>ลองโหลดแผนที่อีกครั้ง</button>
-      </div> : features.length ? (
+      </div> : features.length && !sheetPending ? (
         <MapBoundary key={mapAttempt} onFailure={fail}>
           <Suspense fallback={<MapLoading message="Loading..." />}>
             <ThailandMap kids={mapKids} features={features} preview previewArtwork={previewArtwork}
