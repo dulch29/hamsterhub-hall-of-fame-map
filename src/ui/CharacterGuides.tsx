@@ -1116,6 +1116,12 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
       suppressClickRef.current = false;
       return;
     }
+    if (eventCompanion?.showBubble && onSelectMapEvent) {
+      const targetId = eventCompanion.event.id;
+      setEventCompanion(null);
+      onSelectMapEvent(targetId);
+      return;
+    }
     if (open) {
       minimize();
       return;
@@ -1579,6 +1585,16 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
           {renderIntroText(script.events.intro.text)}
         </span>
       )}
+      {showSpawnBubble && eventCompanion?.event.spawnReaction && (
+        <span
+          key={`spawn-${eventCompanion.seq}`}
+          className="guide-intro-bubble guide-spawn-bubble"
+          data-map-event-spawn-bubble={eventCompanion.event.id}
+          aria-live="polite"
+        >
+          {eventCompanion.event.spawnReaction.text}
+        </span>
+      )}
       {isHoverIdle && !introVisible && !showPromoBubble && !showMapEventBubble && !showSpawnBubble && (
         <span className="guide-hover-bubble" aria-hidden="true">
           {script.events.hover.text ? script.events.hover.text : (
@@ -1593,24 +1609,6 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
       <img src={guideSpriteSrc} alt="" draggable={false}
         style={{ transform: `scaleX(${guideSpriteScaleX})` }} />
     </button>
-    {showSpawnBubble && eventCompanion?.event.spawnReaction && (
-      <button
-        key={`spawn-${eventCompanion.seq}`}
-        type="button"
-        className="guide-spawn-bubble"
-        data-map-event-spawn-bubble={eventCompanion.event.id}
-        data-placement={promoAnchor.placement}
-        style={promoAnchor.style}
-        aria-live="polite"
-        onClick={() => {
-          const targetId = eventCompanion.event.id;
-          setEventCompanion(null);
-          onSelectMapEvent?.(targetId);
-        }}
-      >
-        <span className="guide-spawn-bubble__text">{eventCompanion.event.spawnReaction.text}</span>
-      </button>
-    )}
     {showMapEventBubble && activeMapEvent && (
       <div
         key={activeMapEvent.id}
