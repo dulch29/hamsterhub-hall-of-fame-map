@@ -182,7 +182,9 @@ test("createMapEventManager runs turn-taking schedule with initial delay and coo
 });
 
 test("getMapEventById and resolveEventGuideTarget resolve TripOra project or TH-90 fallback", () => {
-  assert.equal(getMapEventById("trip-ora-car")?.title, "TripOra");
+  const desc = getMapEventById("trip-ora-car");
+  assert.equal(desc?.title, "TripOra");
+  assert.ok(desc?.spawnReaction && desc.spawnReaction.text.length > 0 && desc.spawnReaction.durationMs >= 2000);
   assert.equal(getMapEventById(null), null);
 
   const kidWithTripOra = makeKid({

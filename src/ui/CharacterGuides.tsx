@@ -36,13 +36,20 @@ import {
   type MascotWinner,
   type Rect,
 } from "./mascotChoreography";
-import { FIGHT_FRAMES, MASCOT_POSES, mascotSpritePath, type MascotPose } from "./mascotSprites";
+import {
+  EVENT_WATCH_FRAMES,
+  FIGHT_FRAMES,
+  MASCOT_POSES,
+  RIGHT_FACING_EXPLAINER_POSES,
+  mascotSpritePath,
+  type MascotPose,
+} from "./mascotSprites";
 import { useTypewriter } from "./typewriter";
 import { useGuideChat } from "./useGuideChat";
 import { guideNavigation } from "../guide/navigation";
 import type { GuideDataset, GuideTarget } from "../guide/contract";
-import { resolveEventGuideTarget } from "../scene/events/eventRegistry";
-import type { MapEventDescriptor } from "../scene/events/types";
+import { getMapEventById, resolveEventGuideTarget } from "../scene/events/eventRegistry";
+import type { MapEventDescriptor, MapEventId } from "../scene/events/types";
 
 export const ENABLE_ORANGE_HAMSTER = false;
 export const ENABLE_EXPLAINER_SPEECH_BUBBLE = false;
@@ -251,7 +258,7 @@ function renderIntroText(template: string) {
   ));
 }
 
-export function CharacterGuides({ groups, group, studentId, competitionId, student, showAll, anchor, exiting, dataset, onTarget, guidingTap, onDialogueDone, fireworkSignal: _fireworkSignal = 0, activeMapEvent = null, onDismissMapEvent }: {
+export function CharacterGuides({ groups, group, studentId, competitionId, student, showAll, anchor, exiting, dataset, onTarget, guidingTap, onDialogueDone, fireworkSignal: _fireworkSignal = 0, activeMapEvent = null, onDismissMapEvent, spawnedMapEvent = null, onSelectMapEvent }: {
   groups: AwardGroup[]; group?: AwardGroup; studentId: string | null; competitionId: string | null;
   student?: StudentPresenterInfo | null;
   showAll: boolean; anchor: AwardSelection | null; exiting: boolean;
@@ -260,6 +267,8 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
   fireworkSignal?: number;
   activeMapEvent?: MapEventDescriptor | null;
   onDismissMapEvent?: () => void;
+  spawnedMapEvent?: { id: MapEventId; seq: number } | null;
+  onSelectMapEvent?: (id: MapEventId) => void;
 }) {
   // Only the hamster is on screen at first; tapping it opens the chat bar anchored directly to where it stands.
   const [open, setOpen] = useState(false);
@@ -298,7 +307,14 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
   const [guideHovered, setGuideHovered] = useState(false);
   const [explainerHovered, setExplainerHovered] = useState(false);
   const [pointerDown, setPointerDown] = useState(false);
-  const [startled] = useState(false);
+  const [eventCompanion, setEventCompanion] = useState<{
+    event: MapEventDescriptor;
+    seq: number;
+    phase: "startle" | "follow" | "watch";
+    showBubble: boolean;
+  } | null>(null);
+  const [watchFrame, setWatchFrame] = useState<0 | 1>(0);
+  const startled = eventCompanion?.phase === "startle";
   const [cardPoseIndex, setCardPoseIndex] = useState(0);
   const promoNow =
     typeof window !== "undefined" &&
@@ -374,6 +390,10 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
           const img = new Image();
           img.src = mascotSpritePath(mascot, pose);
         }
+      }
+      for (const frame of EVENT_WATCH_FRAMES) {
+        const img = new Image();
+        img.src = frame;
       }
       if (ENABLE_ORANGE_HAMSTER) {
         for (const frame of FIGHT_FRAMES) {
@@ -905,8 +925,8 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
       return ms;
     };
 
-    // When chat is open, user is dragging Guide, intro speech is active, or a promo/event pitch is visible, keep it stationary.
-    if (open || dragging || !introDone || hasActivePromo || Boolean(activeMapEvent)) {
+    // When chat is open, user is dragging Guide, intro speech is active, or a promo/event/companion is active, pause idle wandering.
+    if (open || dragging || !introDone || hasActivePromo || Boolean(activeMapEvent) || Boolean(eventCompanion)) {
       setIdleBehavior("breathe");
       return;
     }
@@ -991,13 +1011,14 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
       window.clearTimeout(timer);
       window.clearTimeout(behaviorTimer);
     };
-  }, [open, group, paused, hidden, runningToFight, fighting, dragging, introDone, hasActivePromo, activeMapEvent]);
+  }, [open, group, paused, hidden, runningToFight, fighting, dragging, introDone, hasActivePromo, activeMapEvent, eventCompanion]);
 
   useEffect(() => {
     if (!wander.moving) { setStep(0); return; }
-    const timer = window.setInterval(() => setStep((value) => 1 - value), 190);
+    const cadenceMs = eventCompanion?.phase === "follow" ? 130 : 190;
+    const timer = window.setInterval(() => setStep((value) => 1 - value), cadenceMs);
     return () => window.clearInterval(timer);
-  }, [wander.moving]);
+  }, [wander.moving, eventCompanion?.phase]);
 
   // Grey Explainer also roams the map while idle (non-interactive) and sprints in to fight when an award is clicked.
   const [explainerWander, setExplainerWander] = useState({ x: 0, y: 0, dx: 0, dy: 0, ms: 0, face: -1, moving: false });
@@ -1196,6 +1217,7 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
 
   useEffect(() => {
     if (!activeMapEvent) return;
+    setEventCompanion(null);
     setOpen(false);
     setHelp(false);
     if (launcher.current) {
@@ -1213,6 +1235,152 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [activeMapEvent, onDismissMapEvent]);
+
+  const readEventScreenCenter = (eventId: MapEventId): { x: number; y: number } | null => {
+    if (typeof document === "undefined") return null;
+    const node = document.querySelector<HTMLElement>(`[data-map-event="${eventId}"]`);
+    if (!node || node.style.display === "none") return null;
+    const r = node.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return null;
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  };
+
+  useEffect(() => {
+    if (!spawnedMapEvent) return;
+    if (open || group || exiting || dragging || paused || hidden || Boolean(activeMapEvent)) return;
+    const event = getMapEventById(spawnedMapEvent.id);
+    if (!event?.spawnReaction) return;
+
+    // Swap out the first-load intro bubble so the Hamster reacts to the spawning event right away.
+    introDismissed.current = true;
+    setIntroVisible(false);
+    setIntroDone(true);
+
+    // Freeze Hamster at its live position and turn directly toward the spawned 3D event.
+    if (launcher.current) {
+      const matrix = new DOMMatrixReadOnly(getComputedStyle(launcher.current).transform);
+      const liveX = Math.round(matrix.e);
+      const liveY = Math.round(matrix.f);
+      const centerX = launcher.current.offsetLeft + liveX + launcher.current.offsetWidth / 2;
+      const evCenter = readEventScreenCenter(event.id);
+      const faceTowardEvent = evCenter
+        ? faceSignForDelta(evCenter.x - centerX, -1)
+        : (typeof window !== "undefined" && centerX > window.innerWidth * 0.55 ? 1 : -1);
+      position.current = { x: liveX, y: liveY };
+      setWander((v) => ({ ...v, x: liveX, y: liveY, dx: 0, dy: 0, ms: 0, face: faceTowardEvent, moving: false }));
+    }
+
+    setEventCompanion({ event, seq: spawnedMapEvent.seq, phase: "startle", showBubble: true });
+    const followTimer = window.setTimeout(() => {
+      setEventCompanion((prev) => (prev && prev.seq === spawnedMapEvent.seq ? { ...prev, phase: "follow" } : prev));
+    }, 620);
+    const hideBubbleTimer = window.setTimeout(() => {
+      setEventCompanion((prev) => (prev && prev.seq === spawnedMapEvent.seq ? { ...prev, showBubble: false } : prev));
+    }, event.spawnReaction.durationMs);
+
+    return () => {
+      window.clearTimeout(followTimer);
+      window.clearTimeout(hideBubbleTimer);
+    };
+  }, [spawnedMapEvent, open, group, exiting, dragging, paused, hidden, activeMapEvent]);
+
+  // Live cat-like chase (TripOra) & sit-and-watch (The Last Host) beside the active 3D event
+  useEffect(() => {
+    if (!eventCompanion || eventCompanion.phase === "startle") return;
+    if (open || group || exiting || dragging || paused || hidden || Boolean(activeMapEvent)) return;
+    const reduced = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) return;
+
+    const behavior = eventCompanion.event.spawnReaction?.behavior ?? "chase";
+    const eventId = eventCompanion.event.id;
+    const seq = eventCompanion.seq;
+    let missingTicks = 0;
+
+    const tickFollow = () => {
+      const element = launcher.current;
+      if (!element) return;
+      const evCenter = readEventScreenCenter(eventId);
+      if (!evCenter) {
+        missingTicks += 1;
+        if (missingTicks >= 2) {
+          setEventCompanion((prev) => (prev && prev.seq === seq ? null : prev));
+        }
+        return;
+      }
+      missingTicks = 0;
+
+      const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
+      const curX = Math.round(matrix.e);
+      const curY = Math.round(matrix.f);
+      const w = element.offsetWidth || 64;
+      const h = element.offsetHeight || 72;
+      const curCenterX = element.offsetLeft + curX + w / 2;
+
+      // Pick a safe sidekick offset beside the 3D event so Hamster never covers or blocks clicking it
+      const sideOffset = evCenter.x > 110 ? -74 : 74;
+      const desiredScreenX = evCenter.x + sideOffset - w / 2;
+      const desiredScreenY = evCenter.y + 12 - h / 2;
+
+      const minX = 8 - element.offsetLeft;
+      const maxX = Math.max(minX, innerWidth - w - 8 - element.offsetLeft);
+      const minY = 56 - element.offsetTop;
+      const maxY = Math.max(minY, innerHeight - h - 12 - element.offsetTop);
+
+      const targetX = Math.round(Math.min(maxX, Math.max(minX, desiredScreenX - element.offsetLeft)));
+      const targetY = Math.round(Math.min(maxY, Math.max(minY, desiredScreenY - element.offsetTop)));
+      const dx = targetX - curX;
+      const dy = targetY - curY;
+      const dist = Math.hypot(dx, dy);
+      const faceToEvent = faceSignForDelta(evCenter.x - curCenterX, -1);
+
+      if (behavior === "watch") {
+        if (dist > 16) {
+          const ms = Math.min(1300, Math.max(280, Math.round((dist / 175) * 1000)));
+          const moveFace = Math.abs(dx) > 4 ? faceSignForDelta(dx, faceToEvent) : faceToEvent;
+          position.current = { x: targetX, y: targetY };
+          setWander({ x: targetX, y: targetY, dx, dy, ms, face: moveFace, moving: true });
+        } else {
+          position.current = { x: curX, y: curY };
+          setWander({ x: curX, y: curY, dx: 0, dy: 0, ms: 0, face: faceToEvent, moving: false });
+          setEventCompanion((prev) =>
+            prev && prev.seq === seq && prev.phase !== "watch" ? { ...prev, phase: "watch" } : prev,
+          );
+        }
+        return;
+      }
+
+      // "chase" behavior: excitedly scamper beside the moving TripOra car like a curious cat
+      if (dist > 22) {
+        const ms = Math.min(1150, Math.max(260, Math.round((dist / 190) * 1000)));
+        const moveFace = Math.abs(dx) > 4 ? faceSignForDelta(dx, faceToEvent) : faceToEvent;
+        position.current = { x: targetX, y: targetY };
+        setWander({ x: targetX, y: targetY, dx, dy, ms, face: moveFace, moving: true });
+      } else {
+        position.current = { x: curX, y: curY };
+        setWander({ x: curX, y: curY, dx: 0, dy: 0, ms: 0, face: faceToEvent, moving: false });
+      }
+    };
+
+    tickFollow();
+    const timer = window.setInterval(tickFollow, 280);
+    return () => window.clearInterval(timer);
+  }, [eventCompanion?.seq, eventCompanion?.phase, open, group, exiting, dragging, paused, hidden, activeMapEvent]);
+
+  // Alternate sitting-and-watching sprite frames (watch1 chin-on-paws <-> watch2 munching popcorn)
+  useEffect(() => {
+    if (eventCompanion?.phase !== "watch" || paused || hidden) {
+      setWatchFrame(0);
+      return;
+    }
+    const timer = window.setInterval(() => setWatchFrame((f) => (f === 0 ? 1 : 0)), 1450);
+    return () => window.clearInterval(timer);
+  }, [eventCompanion?.phase, paused, hidden]);
+
+  useEffect(() => {
+    if (open || group || exiting || dragging || Boolean(activeMapEvent)) {
+      setEventCompanion(null);
+    }
+  }, [open, group, exiting, dragging, activeMapEvent]);
 
   const isHoverIdle = guideHovered && !pointerDown && !dragging && !wander.moving && !open && !racing && !runningToFight;
   const rawGuidePose = dragging
@@ -1234,6 +1402,8 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
   const guidePose = (!dragging && !wander.moving && !racing && !runningToFight && !startled)
     ? (activeMapEvent && !open && !spawning
       ? activeMapEvent.pose
+      : eventCompanion && !open && !spawning
+        ? "curious"
       : isHoverIdle && script.events.hover.pose !== "auto"
       ? script.events.hover.pose
       : introVisible && !open && !spawning && script.events.intro.pose !== "auto"
@@ -1242,7 +1412,16 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
           ? activePromo.pose
           : rawGuidePose)
     : rawGuidePose;
+  const isWatchingEvent = Boolean(
+    eventCompanion?.phase === "watch" && !wander.moving && !open && !activeMapEvent && !dragging && !spawning,
+  );
   const primaryMascot = ENABLE_ORANGE_HAMSTER ? "guide" : "explainer";
+  const guideSpriteSrc = isWatchingEvent
+    ? EVENT_WATCH_FRAMES[watchFrame]
+    : mascotSpritePath(primaryMascot, guidePose);
+  const guideSpriteScaleX = !isWatchingEvent && primaryMascot === "explainer" && RIGHT_FACING_EXPLAINER_POSES.has(guidePose)
+    ? -wander.face
+    : wander.face;
   const activeExplainerMascot = ENABLE_ORANGE_HAMSTER
     ? (fightPhase === "done" ? provinceWinner : "explainer")
     : "explainer";
@@ -1353,12 +1532,15 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
   const panelAnchor = anchoredPanel(launcher.current, wander, viewportMetrics.vvHeight, viewportMetrics.keyboardInset, stageAnchor);
   const promoAnchor = anchoredPromo(launcher.current, wander, viewportMetrics.vvHeight);
   const showMapEventBubble = Boolean(activeMapEvent && !open && !guideOnStage && !dragging && !runningToFight);
+  const showSpawnBubble = Boolean(
+    eventCompanion?.showBubble && eventCompanion.event.spawnReaction && !showMapEventBubble && !open && !guideOnStage && !dragging && !runningToFight,
+  );
   const mapEventTyped = useTypewriter(
     showMapEventBubble && activeMapEvent ? activeMapEvent.dialogue : "",
     { instant: paused || hidden },
   );
   const mapEventTarget = activeMapEvent ? resolveEventGuideTarget(activeMapEvent, groups, dataset) : null;
-  const showPromoBubble = Boolean(activePromo && !showMapEventBubble && !open && !guideOnStage && !dragging && !runningToFight);
+  const showPromoBubble = Boolean(activePromo && !showMapEventBubble && !Boolean(eventCompanion) && !open && !guideOnStage && !dragging && !runningToFight);
 
   return <aside className="character-guides" aria-label="ผู้ช่วยสำรวจ Hall of Fame"
     style={{ "--vv-height": `${viewportMetrics.vvHeight}px`, "--vv-keyboard": `${viewportMetrics.keyboardInset}px` } as CSSProperties}
@@ -1397,7 +1579,7 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
           {renderIntroText(script.events.intro.text)}
         </span>
       )}
-      {isHoverIdle && !introVisible && !showPromoBubble && !showMapEventBubble && (
+      {isHoverIdle && !introVisible && !showPromoBubble && !showMapEventBubble && !showSpawnBubble && (
         <span className="guide-hover-bubble" aria-hidden="true">
           {script.events.hover.text ? script.events.hover.text : (
             <>
@@ -1408,9 +1590,27 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
           )}
         </span>
       )}
-      <img src={mascotSpritePath(primaryMascot, guidePose)} alt="" draggable={false}
-        style={{ transform: `scaleX(${wander.face})` }} />
+      <img src={guideSpriteSrc} alt="" draggable={false}
+        style={{ transform: `scaleX(${guideSpriteScaleX})` }} />
     </button>
+    {showSpawnBubble && eventCompanion?.event.spawnReaction && (
+      <button
+        key={`spawn-${eventCompanion.seq}`}
+        type="button"
+        className="guide-spawn-bubble"
+        data-map-event-spawn-bubble={eventCompanion.event.id}
+        data-placement={promoAnchor.placement}
+        style={promoAnchor.style}
+        aria-live="polite"
+        onClick={() => {
+          const targetId = eventCompanion.event.id;
+          setEventCompanion(null);
+          onSelectMapEvent?.(targetId);
+        }}
+      >
+        <span className="guide-spawn-bubble__text">{eventCompanion.event.spawnReaction.text}</span>
+      </button>
+    )}
     {showMapEventBubble && activeMapEvent && (
       <div
         key={activeMapEvent.id}

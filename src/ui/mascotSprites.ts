@@ -22,6 +22,17 @@ export const FIGHT_FRAMES = [
   "/demo/fight-3.png",
 ] as const;
 
+export const EVENT_WATCH_FRAMES = [
+  "/demo/explainer-watch1.png",
+  "/demo/explainer-watch2.png",
+] as const;
+
+/** Explainer poses drawn natively facing RIGHT (unlike walk/pet/watch which face LEFT). */
+export const RIGHT_FACING_EXPLAINER_POSES: ReadonlySet<MascotPose> = new Set([
+  "curious",
+  "startle",
+]);
+
 export function mascotSpritePath(mascot: MascotId, pose: MascotPose): string {
   return `/demo/${mascot}-${pose}.png`;
 }

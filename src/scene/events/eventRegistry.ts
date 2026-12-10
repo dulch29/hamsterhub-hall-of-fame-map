@@ -20,6 +20,11 @@ export const TRIPORA_EVENT_DESCRIPTOR: MapEventDescriptor = {
   highlights: ["TripOra"],
   pose: "curious",
   soundKind: "car-horn",
+  spawnReaction: {
+    text: "เอ๊ะ! รถใครขับออกมาจากหาดใหญ่น่ะ?! ลองกดดูสิ!",
+    durationMs: 3800,
+    behavior: "chase",
+  },
 };
 
 export const THE_LAST_HOST_EVENT_DESCRIPTOR: MapEventDescriptor = {
@@ -39,6 +44,11 @@ export const THE_LAST_HOST_EVENT_DESCRIPTOR: MapEventDescriptor = {
   highlights: ["The Last Host", "NSC 2026"],
   pose: "point",
   soundKind: "game-blip",
+  spawnReaction: {
+    text: "เฮ้ย! นั่นใครมานั่งเล่นเกมอย่างเมามันส์ที่นครศรีฯ น่ะ?!",
+    durationMs: 3800,
+    behavior: "watch",
+  },
 };
 
 export const MAP_EVENTS: readonly MapEventDescriptor[] = [

@@ -12,6 +12,13 @@ export type MapEventSoundKind = "car-horn" | "game-blip";
 
 export type MapEventLifecycle = "idle" | "entering" | "active" | "exiting" | "finished";
 
+export interface MapEventSpawnReaction {
+  readonly text: string;
+  readonly durationMs: number;
+  /** `"chase"` scampers beside a moving event; `"watch"` trots over and sits watching with popcorn. */
+  readonly behavior: "chase" | "watch";
+}
+
 export interface MapEventDescriptor {
   readonly id: MapEventId;
   readonly title: string;
@@ -24,6 +31,7 @@ export interface MapEventDescriptor {
   readonly mapPinLabel: string;
   readonly videoUrl?: string;
   readonly videoPosterUrl?: string;
+  readonly spawnReaction?: MapEventSpawnReaction;
   /** Plain Thai dialogue without markdown markers so typewriter never flashes raw syntax. */
   readonly dialogue: string;
   /** Substrings in `dialogue` to highlight cleanly in the Hamster speech bubble. */

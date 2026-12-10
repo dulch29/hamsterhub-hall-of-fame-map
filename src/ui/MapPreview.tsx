@@ -109,11 +109,13 @@ export function MapPreview() {
   const sound = useBubbleSound();
   const eventSound = useEventSound();
   const [activeMapEventId, setActiveMapEventId] = useState<MapEventId | null>(null);
+  const [spawnedMapEvent, setSpawnedMapEvent] = useState<{ id: MapEventId; seq: number } | null>(null);
   const activeMapEvent = useMemo(() => getMapEventById(activeMapEventId), [activeMapEventId]);
   const handleMapEventSpawn = useCallback((id: MapEventId) => {
     const descriptor = getMapEventById(id);
     if (!descriptor) return;
     eventSound.playSpawn(descriptor.soundKind);
+    setSpawnedMapEvent((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }));
   }, [eventSound]);
   const dismissMapEvent = useCallback(() => setActiveMapEventId(null), []);
   const [dismissal, setDismissal] = useState({ request: 0, animate: false });
@@ -489,7 +491,8 @@ export function MapPreview() {
       }} groups={groups} group={group} studentId={studentId} competitionId={competitionId}
         student={activeStudent} showAll={showAll} anchor={anchor} exiting={groupClosing || previewClosing}
         guidingTap={guidingTap} onDialogueDone={handleDialogueDone} fireworkSignal={fireworkSignal}
-        activeMapEvent={activeMapEvent} onDismissMapEvent={dismissMapEvent} />
+        activeMapEvent={activeMapEvent} onDismissMapEvent={dismissMapEvent}
+        spawnedMapEvent={spawnedMapEvent} onSelectMapEvent={handleMapEventSelect} />
     </main>
   );
 }
