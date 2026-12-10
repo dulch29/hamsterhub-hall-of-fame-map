@@ -81,6 +81,11 @@ export function MapPreview() {
   const eventSound = useEventSound();
   const [activeMapEventId, setActiveMapEventId] = useState<MapEventId | null>(null);
   const activeMapEvent = useMemo(() => getMapEventById(activeMapEventId), [activeMapEventId]);
+  const handleMapEventSpawn = useCallback((id: MapEventId) => {
+    const descriptor = getMapEventById(id);
+    if (!descriptor) return;
+    eventSound.playSpawn(descriptor.soundKind);
+  }, [eventSound]);
   const dismissMapEvent = useCallback(() => setActiveMapEventId(null), []);
   const [dismissal, setDismissal] = useState({ request: 0, animate: false });
   const [awardFocus, setAwardFocus] = useState<{ request: number; kidId: string; animate: boolean } | null>(null);
@@ -358,6 +363,7 @@ export function MapPreview() {
               onSelect={() => {}} onCluster={() => {}} onFailure={fail}
               onAwardSelection={onSelection} onAwardDismissRequest={closeGroup} awardDismissal={dismissal}
               awardFocus={awardFocus} onMapEventSelect={handleMapEventSelect}
+              onMapEventSpawn={handleMapEventSpawn}
               activeMapEventId={activeMapEventId} />
           </Suspense>
         </MapBoundary>

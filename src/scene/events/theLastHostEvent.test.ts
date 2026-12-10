@@ -120,12 +120,14 @@ test("clicking The Last Host Noob while paused triggers victory reaction without
   actor.dispose();
 });
 
-test("createMapEventManager alternates turns between trip-ora-car and the-last-host-roblox", () => {
+test("createMapEventManager alternates turns and fires onEventSpawn between trip-ora-car and the-last-host-roblox", () => {
   const scene = new THREE.Scene();
+  const spawned: string[] = [];
   const manager = createMapEventManager(scene, {
     surfaceY: 0.24,
     initialDelaySec: 0.1,
     cooldownSec: 0.3,
+    onEventSpawn: (id) => spawned.push(id),
   });
 
   let t = 0;
@@ -146,6 +148,11 @@ test("createMapEventManager alternates turns between trip-ora-car and the-last-h
   }
 
   assert.deepEqual(order.slice(0, 3), [
+    "trip-ora-car",
+    "the-last-host-roblox",
+    "trip-ora-car",
+  ]);
+  assert.deepEqual(spawned.slice(0, 3), [
     "trip-ora-car",
     "the-last-host-roblox",
     "trip-ora-car",

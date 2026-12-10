@@ -39,6 +39,7 @@ export function createMapEventManager(
     initialDelaySec?: number;
     cooldownSec?: number;
     actors?: MapEventActor[];
+    onEventSpawn?: (id: MapEventId) => void;
   },
 ): MapEventManager {
   const eventsGroup = new THREE.Group();
@@ -127,7 +128,9 @@ export function createMapEventManager(
         cooldownRemaining -= dt;
         if (cooldownRemaining <= 0) {
           activeIndex = (activeIndex + 1) % actors.length;
-          actors[activeIndex]!.start();
+          const nextActor = actors[activeIndex]!;
+          nextActor.start();
+          options.onEventSpawn?.(nextActor.id);
           cooldownRemaining = cooldownDuration;
           dirty = true;
         }

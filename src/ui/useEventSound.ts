@@ -19,7 +19,25 @@ export function useEventSound() {
   const noiseBufRef = useRef<AudioBuffer | null>(null);
 
   useEffect(() => {
+    const unlock = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      const Ctor = getAudioCtor();
+      if (!Ctor) return;
+      try {
+        if (!ctxRef.current || ctxRef.current.state === "closed") {
+          ctxRef.current = new Ctor();
+          noiseBufRef.current = null;
+        }
+        if (ctxRef.current.state === "suspended") {
+          void ctxRef.current.resume().catch(() => {});
+        }
+      } catch {}
+    };
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("keydown", unlock, { passive: true });
     return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
       const ctx = ctxRef.current;
       ctxRef.current = null;
       noiseBufRef.current = null;
@@ -222,5 +240,115 @@ export function useEventSound() {
     [ensureContext, getNoiseBuffer],
   );
 
-  return { play };
+  const playSpawn = useCallback(
+    (kind: MapEventSoundKind) => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      const ctx = ctxRef.current;
+      // Only play ambient spawn SFX once audio has been unlocked by a user gesture (avoids autoplay errors or delayed blasts).
+      if (!ctx || ctx.state !== "running") return;
+
+      const now = ctx.currentTime;
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(0.75, now);
+      master.connect(ctx.destination);
+
+      if (kind === "car-horn") {
+        // TripOra Spawn: Cute compact-car ignition crank -> warm engine catch & rev settle
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.setValueAtTime(520, now);
+        lp.connect(master);
+
+        // 1. Two quick starter crank pulses ("ชิ้ก-ชิ้ก")
+        [0, 0.095].forEach((offset) => {
+          const t0 = now + offset;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(112, t0);
+          osc.frequency.exponentialRampToValueAtTime(148, t0 + 0.065);
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.linearRampToValueAtTime(0.032, t0 + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.072);
+          osc.connect(gain);
+          gain.connect(lp);
+          osc.start(t0);
+          osc.stop(t0 + 0.08);
+        });
+
+        // Subtle mechanical starter whir noise
+        const whir = ctx.createBufferSource();
+        whir.buffer = getNoiseBuffer(ctx);
+        const whirBp = ctx.createBiquadFilter();
+        whirBp.type = "bandpass";
+        whirBp.frequency.setValueAtTime(780, now);
+        whirBp.Q.setValueAtTime(2.2, now);
+        const whirGain = ctx.createGain();
+        whirGain.gain.setValueAtTime(0.0001, now);
+        whirGain.gain.linearRampToValueAtTime(0.014, now + 0.03);
+        whirGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
+        whir.connect(whirBp);
+        whirBp.connect(whirGain);
+        whirGain.connect(master);
+        whir.start(now);
+        whir.stop(now + 0.21);
+
+        // 2. Engine catch & playful rev ("บรื้น~") settling into soft purr
+        const tRev = now + 0.185;
+        const revFilter = ctx.createBiquadFilter();
+        revFilter.type = "lowpass";
+        revFilter.frequency.setValueAtTime(340, tRev);
+        revFilter.frequency.exponentialRampToValueAtTime(680, tRev + 0.14);
+        revFilter.frequency.exponentialRampToValueAtTime(360, tRev + 0.36);
+        revFilter.connect(master);
+
+        const revGain = ctx.createGain();
+        revGain.gain.setValueAtTime(0.0001, tRev);
+        revGain.gain.linearRampToValueAtTime(0.044, tRev + 0.055);
+        revGain.gain.setValueAtTime(0.036, tRev + 0.19);
+        revGain.gain.exponentialRampToValueAtTime(0.0001, tRev + 0.38);
+        revGain.connect(revFilter);
+
+        const engineMain = ctx.createOscillator();
+        engineMain.type = "sawtooth";
+        engineMain.frequency.setValueAtTime(118, tRev);
+        engineMain.frequency.exponentialRampToValueAtTime(235, tRev + 0.13);
+        engineMain.frequency.exponentialRampToValueAtTime(142, tRev + 0.36);
+        engineMain.connect(revGain);
+        engineMain.start(tRev);
+        engineMain.stop(tRev + 0.4);
+
+        const engineSub = ctx.createOscillator();
+        engineSub.type = "triangle";
+        engineSub.frequency.setValueAtTime(59, tRev);
+        engineSub.frequency.exponentialRampToValueAtTime(117.5, tRev + 0.13);
+        engineSub.frequency.exponentialRampToValueAtTime(71, tRev + 0.36);
+        engineSub.connect(revGain);
+        engineSub.start(tRev);
+        engineSub.stop(tRev + 0.4);
+        return;
+      }
+
+      // The Last Host Spawn: Soft console/game boot chime (C5 -> G5 -> C6)
+      const bootNotes = [523.25, 783.99, 1046.5];
+      bootNotes.forEach((freq, idx) => {
+        const t0 = now + idx * 0.06;
+        const duration = idx === bootNotes.length - 1 ? 0.22 : 0.09;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(0.032, t0 + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+        osc.connect(gain);
+        gain.connect(master);
+        osc.start(t0);
+        osc.stop(t0 + duration + 0.02);
+      });
+    },
+    [getNoiseBuffer],
+  );
+
+  return { play, playSpawn };
 }

@@ -42,6 +42,7 @@ type Props = {
   awardDismissal?: { request: number; animate: boolean };
   awardFocus?: { request: number; kidId: string; animate: boolean } | null;
   onMapEventSelect?: (eventId: MapEventId) => void;
+  onMapEventSpawn?: (eventId: MapEventId) => void;
   activeMapEventId?: MapEventId | null;
 };
 const mapPoint = (lng: number, lat: number) => {
@@ -286,7 +287,12 @@ export default function ThailandMap(props: Props) {
     const awards = props.preview ? createAwards(scene) : null;
     const beacons = props.preview ? createAwardBeacons(element) : null;
     const fireworks = props.preview ? createBuildingFireworks(scene) : null;
-    const mapEvents = props.preview ? createMapEventManager(scene, { surfaceY: 0.24 }) : null;
+    const mapEvents = props.preview
+      ? createMapEventManager(scene, {
+          surfaceY: 0.24,
+          onEventSpawn: (eventId) => callbacks.current.onMapEventSpawn?.(eventId),
+        })
+      : null;
     let fireworkTimer = 0;
     let awardPlacements: AwardPlacement[] = [];
     let awardFrame = 0;
