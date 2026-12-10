@@ -91,3 +91,16 @@ test('sheetCsvToHallOfFame appends matching Hamster Nest projects and excludes S
   assert.ok(stuB.projects.some((p) => p.title === 'WHAT THE FLOOD'));
   assert.equal(stuB.projects.some((p) => p.title.includes('SLASH//SPEED')), false);
 });
+
+test('sheetCsvToHallOfFame maps student-goten (โกเท็น) to Suphan Buri (TH-72)', () => {
+  const csv = [
+    'kidId,nickname,fullName,province,showOnMap,awardTitle,featured,projectId,projectTitle',
+    'student-goten,โกเท็น,นายทนุธรรม สาลี,TH-10,TRUE,IoTE KMITL 2026 Showcase,TRUE,project-none-x,ProjectNoneX',
+  ].join('\n');
+
+  const result = sheetCsvToHallOfFame(csv);
+  const goten = result.kids.find((k) => k.id === 'student-goten')!;
+  assert.equal(goten.province, 'TH-72');
+  assert.ok(result.groups.some((g) => g.province === 'TH-72'));
+  assert.equal(result.groups.some((g) => g.province === 'TH-10'), false);
+});

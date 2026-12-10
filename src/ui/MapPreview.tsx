@@ -29,7 +29,7 @@ const thailandMapModule = import("../scene/ThailandMap");
 const ThailandMap = lazy(() => thailandMapModule);
 const publicReview = import.meta.env.VITE_PUBLIC_REVIEW === 'true';
 
-const HOF_SESSION_CACHE_KEY = "hamsterhub:hof-sheets:v1";
+const HOF_SESSION_CACHE_KEY = "hamsterhub:hof-sheets:v2";
 
 function readCachedSheetData(): { kids: Kid[]; groups: AwardGroup[] } | null {
   if (typeof sessionStorage === "undefined") return null;
@@ -111,9 +111,7 @@ export function MapPreview() {
   const sound = useBubbleSound();
   const eventSound = useEventSound();
   const secrets = useSecretEvents();
-  const [codexOpen, setCodexOpen] = useState(false);
   const [activeMapEventId, setActiveMapEventId] = useState<MapEventId | null>(null);
-  const [summonMapEvent, setSummonMapEvent] = useState<{ id: MapEventId; request: number } | null>(null);
   const [spawnedMapEvent, setSpawnedMapEvent] = useState<{ id: MapEventId; seq: number } | null>(null);
   const activeMapEvent = useMemo(() => getMapEventById(activeMapEventId), [activeMapEventId]);
   const handleMapEventSpawn = useCallback((id: MapEventId) => {
@@ -305,7 +303,6 @@ export function MapPreview() {
     const descriptor = getMapEventById(id);
     if (!descriptor) return;
     cancelGuideWalkthrough();
-    setCodexOpen(false);
     if (currentGroup.current !== null) {
       completeGroupClose(true);
     }
@@ -314,19 +311,6 @@ export function MapPreview() {
     if (isNew) {
       eventSound.playSecretFound(secrets.discoveredCount + 1 >= secrets.totalCount);
     }
-    setActiveMapEventId(id);
-  }, [cancelGuideWalkthrough, completeGroupClose, eventSound, secrets]);
-  const handleSummonSecret = useCallback((id: MapEventId) => {
-    const descriptor = getMapEventById(id);
-    if (!descriptor) return;
-    cancelGuideWalkthrough();
-    setCodexOpen(false);
-    if (currentGroup.current !== null) {
-      completeGroupClose(true);
-    }
-    eventSound.play(descriptor.soundKind);
-    secrets.markDiscovered(id);
-    setSummonMapEvent((prev) => ({ id, request: (prev?.request ?? 0) + 1 }));
     setActiveMapEventId(id);
   }, [cancelGuideWalkthrough, completeGroupClose, eventSound, secrets]);
   useLayoutEffect(() => {
@@ -379,12 +363,6 @@ export function MapPreview() {
       onKeyDownCapture={(event) => {
         if (event.target instanceof Element && event.target.closest(".guide-panel")) return;
         if (event.key !== "Escape") return;
-        if (codexOpen) {
-          event.preventDefault();
-          event.stopPropagation();
-          setCodexOpen(false);
-          return;
-        }
         if (activeMapEventId && !group) {
           event.preventDefault();
           event.stopPropagation();
@@ -407,17 +385,7 @@ export function MapPreview() {
         <span className="brand-mark__divider" aria-hidden="true">|</span>
         <span className="brand-mark__subtitle">Hall of Fame</span>
       </a>
-      <SecretCodex
-        discoveredSet={secrets.discoveredSet}
-        discoveredCount={secrets.discoveredCount}
-        totalCount={secrets.totalCount}
-        allDiscovered={secrets.allDiscovered}
-        recentDiscovery={secrets.recentDiscovery}
-        open={codexOpen}
-        hidden={Boolean(group)}
-        onOpenChange={setCodexOpen}
-        onSummonSecret={handleSummonSecret}
-      />
+      <SecretCodex recentDiscovery={secrets.recentDiscovery} />
       <a className="credits-link" href="/credits.txt" target="_blank" rel="noopener noreferrer"
         aria-label="ที่มาแผนที่ / Map credits" title="ที่มาแผนที่ / Map credits">
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
@@ -452,8 +420,7 @@ export function MapPreview() {
               awardFocus={awardFocus} onMapEventSelect={handleMapEventSelect}
               onMapEventSpawn={handleMapEventSpawn}
               onMapEventDismiss={dismissMapEvent}
-              activeMapEventId={activeMapEventId}
-              summonMapEvent={summonMapEvent} />
+              activeMapEventId={activeMapEventId} />
           </Suspense>
         </MapBoundary>
       ) : (

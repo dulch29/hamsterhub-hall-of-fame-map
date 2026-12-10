@@ -87,24 +87,26 @@ export const RE_SLASH_EVENT_DESCRIPTOR: MapEventDescriptor = {
 export const PROJECT_NONE_X_EVENT_DESCRIPTOR: MapEventDescriptor = {
   id: "project-none-x",
   title: "PROJECT NONE X",
-  badge: "กรุงเทพฯ · IoTE KMITL 2026",
-  ariaLabel: "PROJECT NONE X — สนามรบมินิ RTS บน Roblox ของน้องโกเท็น กดเพื่อให้น้องแฮมสเตอร์แนะนำ",
-  provinceCode: "TH-10",
+  badge: "สุพรรณบุรี · IoTE KMITL 2026",
+  ariaLabel: "PROJECT NONE X — สนามรบมินิ RTS บน Roblox ของน้องโกเท็นที่สุพรรณบุรี กดเพื่อให้น้องแฮมสเตอร์แนะนำ",
+  provinceCode: "TH-72",
   projectTitleHint: "PROJECT NONE X",
   externalUrl: "https://drive.google.com/file/d/1E7ZXnVFuVBDC7QA0rNMAPhl8rUL1xpEF/view?usp=sharing",
   externalLabel: "ดูคลิปตัวอย่าง",
   mapPinLabel: "ดูหมุด PROJECT NONE X",
   videoUrl: "/projects/project-none-x/video.mp4",
+  videoPosterUrl:
+    "https://pub-1edf364a5206483081ad6407a8739e13.r2.dev/profile-projects/member/69b971cd27fd161693d778f5/2026-12-05/cover-ChatGPT_Image_5_.._2569_22_33_32_transformed-ad882f987129f9d7.png",
   dialogue:
-    "ว้าว!! นั่นมัน PROJECT NONE X ของน้องโกเท็นจากกรุงเทพฯ! เกมวางแผน RTS บน Roblox สไตล์ Clash Royale ปล่อยยูนิตพลังฟิสิกส์ถล่มป้อมกลาง ที่ได้ไปโชว์ในงาน IoTE KMITL 2026 ด้วยนะ!",
+    "ว้าว!! นั่นมัน PROJECT NONE X ของน้องโกเท็นจากสุพรรณบุรี! เกมวางแผน RTS บน Roblox สไตล์ Clash Royale ปล่อยยูนิตพลังฟิสิกส์ถล่มป้อมกลาง ที่ได้ไปโชว์ในงาน IoTE KMITL 2026 ด้วยนะ!",
   highlights: ["PROJECT NONE X", "IoTE KMITL 2026"],
   pose: "point",
   soundKind: "rts-cannon",
   cameraMode: "focus",
   focusZoom: 3.1,
-  secretHint: "แถบกรุงเทพฯ · สนามรบมินิ RTS กับควายธนู",
+  secretHint: "สุพรรณบุรี · สนามรบมินิ RTS กับควายธนู",
   spawnReaction: {
-    text: "เฮ้ย!! ควายธนูชาร์จพลังพุ่งถล่มป้อมกลางกรุงเทพฯ เลย!!",
+    text: "เฮ้ย!! ควายธนูชาร์จพลังพุ่งถล่มป้อมที่สุพรรณบุรีเลย!!",
     durationMs: 3800,
     behavior: "watch",
   },
@@ -164,12 +166,17 @@ export function resolveEventGuideTarget(
   dataset: GuideDataset,
 ): GuideTarget | null {
   const hint = event.projectTitleHint.trim().toLowerCase();
+  const compactHint = hint.replace(/\s+/g, "");
+  const matchesHint = (title: string) => {
+    const lower = title.toLowerCase();
+    return lower.includes(hint) || lower.replace(/\s+/g, "").includes(compactHint);
+  };
   if (hint) {
     for (const group of groups) {
       for (const { kid } of provinceRecipients(group)) {
         for (const entry of studentCompetitions(group, kid.id)) {
           const project = entry.project;
-          if (project && project.title.toLowerCase().includes(hint)) {
+          if (project && matchesHint(project.title)) {
             const candidate: GuideTarget = {
               kind: "project",
               id: project.id,
@@ -179,7 +186,7 @@ export function resolveEventGuideTarget(
           }
         }
         for (const project of kid.projects) {
-          if (project.title.toLowerCase().includes(hint)) {
+          if (matchesHint(project.title)) {
             const candidate: GuideTarget = {
               kind: "project",
               id: project.id,

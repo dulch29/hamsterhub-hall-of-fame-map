@@ -17,6 +17,9 @@ export type SheetHallOfFameData = {
 
 const MAX_CSV_BYTES = 2 * 1024 * 1024;
 const VALID_STYLES = new Set<DemoAward['style']>(['trophy', 'gold', 'silver', 'bronze']);
+const KID_PROVINCE_OVERRIDES: Readonly<Record<string, ProvinceCode>> = {
+  'student-goten': 'TH-72',
+};
 
 const PROVINCE_LOOKUP = (() => {
   const map = new Map<string, ProvinceCode>();
@@ -149,10 +152,12 @@ export function sheetCsvToHallOfFame(csv: string): SheetHallOfFameData {
     if (!showOnMap) continue;
 
     const kidId = cell(row, 'kidid', 'studentid', 'id');
-    const province = resolveProvince(cell(row, 'province', 'provincecode'));
+    const nickname = cell(row, 'nickname');
+    const province =
+      KID_PROVINCE_OVERRIDES[kidId.toLowerCase()] ??
+      (nickname === 'โกเท็น' ? 'TH-72' : resolveProvince(cell(row, 'province', 'provincecode')));
     if (!kidId || !province) continue;
 
-    const nickname = cell(row, 'nickname');
     const fullName = cell(row, 'fullname', 'name');
     const displayName = cell(row, 'displayname') || fullName || nickname || kidId;
     const avatarUrl = cell(row, 'avatarurl', 'portraiturl', 'avatar') || null;

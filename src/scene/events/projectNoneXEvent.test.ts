@@ -55,10 +55,11 @@ function makeGroup(province: Kid["province"], kid: Kid): AwardGroup {
   };
 }
 
-test("PROJECT_NONE_X_COORDS projects cleanly near Bangkok (TH-10)", () => {
+test("PROJECT_NONE_X_COORDS projects cleanly onto Suphan Buri (TH-72)", () => {
   const p = projectLngLat(PROJECT_NONE_X_COORDS);
   assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y));
-  assert.ok(PROJECT_NONE_X_COORDS.lat > 13.7 && PROJECT_NONE_X_COORDS.lat < 14.4);
+  assert.ok(PROJECT_NONE_X_COORDS.lng > 99.2 && PROJECT_NONE_X_COORDS.lng < 100.3);
+  assert.ok(PROJECT_NONE_X_COORDS.lat > 14.0 && PROJECT_NONE_X_COORDS.lat < 15.1);
 });
 
 test("createProjectNoneXEvent charges water buffalo into enemy tower, respects holdExit, and disposes cleanly", () => {
@@ -124,29 +125,30 @@ test("clicking PROJECT NONE X while paused triggers bounded hop without upward d
   actor.dispose();
 });
 
-test("getMapEventById and resolveEventGuideTarget resolve PROJECT NONE X project or TH-10 fallback", () => {
+test("getMapEventById and resolveEventGuideTarget resolve PROJECT NONE X project or TH-72 fallback", () => {
   const desc = getMapEventById("project-none-x");
   assert.equal(desc?.title, "PROJECT NONE X");
+  assert.equal(desc?.provinceCode, "TH-72");
   assert.equal(desc?.videoUrl, "/projects/project-none-x/video.mp4");
-  assert.ok(desc?.spawnReaction?.text.includes("ควาย"));
+  assert.ok(desc?.spawnReaction?.text.includes("สุพรรณบุรี"));
 
   const kidWithProject = makeKid({
-    id: "maker-goten",
-    province: "TH-10",
-    projects: [makeProject("project-none-x", "PROJECT NONE X")],
+    id: "student-goten",
+    province: "TH-72",
+    projects: [makeProject("project-none-x", "ProjectNoneX")],
   });
   assert.deepEqual(
-    resolveEventGuideTarget(PROJECT_NONE_X_EVENT_DESCRIPTOR, [makeGroup("TH-10", kidWithProject)], "review"),
-    { kind: "project", id: "project-none-x", label: "PROJECT NONE X" },
+    resolveEventGuideTarget(PROJECT_NONE_X_EVENT_DESCRIPTOR, [makeGroup("TH-72", kidWithProject)], "review"),
+    { kind: "project", id: "project-none-x", label: "ProjectNoneX" },
   );
 
   const kidFallback = makeKid({
-    id: "maker-bkk",
-    province: "TH-10",
+    id: "maker-suphan",
+    province: "TH-72",
     projects: [makeProject("other", "Other")],
   });
   assert.deepEqual(
-    resolveEventGuideTarget(PROJECT_NONE_X_EVENT_DESCRIPTOR, [makeGroup("TH-10", kidFallback)], "review"),
-    { kind: "province", id: "TH-10", label: "PROJECT NONE X" },
+    resolveEventGuideTarget(PROJECT_NONE_X_EVENT_DESCRIPTOR, [makeGroup("TH-72", kidFallback)], "review"),
+    { kind: "province", id: "TH-72", label: "PROJECT NONE X" },
   );
 });

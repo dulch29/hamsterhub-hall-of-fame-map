@@ -5,8 +5,8 @@ import { createPulseRing, createStarSparkTexture } from "./eventVfx";
 import { createProjectNoneXModel } from "./projectNoneXModel";
 import type { MapEventActor, MapEventLifecycle, MapEventUpdateContext } from "./types";
 
-/** Open central-Thailand position northeast of Bangkok (TH-10) pin so the mini RTS board stands clear. */
-export const PROJECT_NONE_X_COORDS = { lng: 100.68, lat: 14.36 } as const;
+/** Suphan Buri (TH-72) coordinates slightly south-southeast of the province center so the mini RTS board stands clear of the pin. */
+export const PROJECT_NONE_X_COORDS = { lng: 99.92, lat: 14.38 } as const;
 
 const ENTER_DURATION_SEC = 0.45;
 const ACTIVE_DURATION_SEC = 16.0;
