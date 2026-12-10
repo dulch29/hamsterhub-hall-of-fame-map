@@ -1290,7 +1290,7 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
     };
   }, [spawnedMapEvent, open, group, exiting, dragging, paused, hidden, activeMapEvent]);
 
-  // Live cat-like chase (TripOra) & sit-and-watch (The Last Host) beside the active 3D event
+  // Live cat-like chase (TripOra: 60fps velocity steering) & sit-and-watch (The Last Host) beside the active 3D event
   useEffect(() => {
     if (!eventCompanion || eventCompanion.phase === "startle") return;
     if (open || group || exiting || dragging || paused || hidden || Boolean(activeMapEvent)) return;
@@ -1300,9 +1300,113 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
     const behavior = eventCompanion.event.spawnReaction?.behavior ?? "chase";
     const eventId = eventCompanion.event.id;
     const seq = eventCompanion.seq;
-    let missingTicks = 0;
 
-    const tickFollow = () => {
+    if (behavior === "chase") {
+      const element = launcher.current;
+      if (!element) return;
+
+      const initMatrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
+      let curX = initMatrix.e;
+      let curY = initMatrix.f;
+      let vx = 0;
+      let vy = 0;
+      let lastNow = performance.now();
+      let missingSec = 0;
+      let wasMoving = false;
+      let currentFace = -1;
+      let rafId = 0;
+      let cancelled = false;
+
+      element.style.transitionDuration = "0ms";
+
+      const stepChase = (now: number) => {
+        if (cancelled) return;
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+        lastNow = now;
+
+        const evCenter = readEventScreenCenter(eventId);
+        if (!evCenter) {
+          missingSec += dt;
+          if (missingSec >= 0.5) {
+            setEventCompanion((prev) => (prev && prev.seq === seq ? null : prev));
+            return;
+          }
+          rafId = requestAnimationFrame(stepChase);
+          return;
+        }
+        missingSec = 0;
+
+        const w = element.offsetWidth || 64;
+        const h = element.offsetHeight || 72;
+        const curCenterX = element.offsetLeft + curX + w / 2;
+
+        // Safe sidekick offset beside the car so Hamster never blocks clicking it
+        const sideOffset = evCenter.x > 110 ? -74 : 74;
+        const desiredScreenX = evCenter.x + sideOffset - w / 2;
+        const desiredScreenY = evCenter.y + 12 - h / 2;
+
+        const minX = 8 - element.offsetLeft;
+        const maxX = Math.max(minX, innerWidth - w - 8 - element.offsetLeft);
+        const minY = 56 - element.offsetTop;
+        const maxY = Math.max(minY, innerHeight - h - 12 - element.offsetTop);
+
+        const targetX = Math.min(maxX, Math.max(minX, desiredScreenX - element.offsetLeft));
+        const targetY = Math.min(maxY, Math.max(minY, desiredScreenY - element.offsetTop));
+        const dx = targetX - curX;
+        const dy = targetY - curY;
+        const dist = Math.hypot(dx, dy);
+
+        // Critically-damped velocity steering: smooth acceleration & zero stop-start CSS jitter
+        const desiredSpeed = dist > 5 ? Math.min(240, dist * 4.2) : 0;
+        const desiredVx = dist > 0.01 ? (dx / dist) * desiredSpeed : 0;
+        const desiredVy = dist > 0.01 ? (dy / dist) * desiredSpeed : 0;
+        const blend = 1 - Math.exp(-9 * dt);
+        vx += (desiredVx - vx) * blend;
+        vy += (desiredVy - vy) * blend;
+
+        curX += vx * dt;
+        curY += vy * dt;
+
+        element.style.transitionDuration = "0ms";
+        element.style.transform = `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0)`;
+        position.current = { x: Math.round(curX), y: Math.round(curY) };
+
+        const speed = Math.hypot(vx, vy);
+        const isMoving = wasMoving ? speed > 14 : speed > 32;
+        const faceToEvent = faceSignForDelta(evCenter.x - curCenterX, currentFace);
+        const nextFace = isMoving && Math.abs(vx) > 45 ? faceSignForDelta(vx, faceToEvent) : faceToEvent;
+
+        if (isMoving !== wasMoving || nextFace !== currentFace) {
+          wasMoving = isMoving;
+          currentFace = nextFace;
+          setWander({
+            x: Math.round(curX),
+            y: Math.round(curY),
+            dx: isMoving ? Math.round(vx) : 0,
+            dy: isMoving ? Math.round(vy) : 0,
+            ms: 0,
+            face: nextFace,
+            moving: isMoving,
+          });
+        }
+
+        rafId = requestAnimationFrame(stepChase);
+      };
+
+      rafId = requestAnimationFrame(stepChase);
+      return () => {
+        cancelled = true;
+        cancelAnimationFrame(rafId);
+        const rx = Math.round(curX);
+        const ry = Math.round(curY);
+        position.current = { x: rx, y: ry };
+        setWander({ x: rx, y: ry, dx: 0, dy: 0, ms: 0, face: currentFace, moving: false });
+      };
+    }
+
+    // "watch" behavior (The Last Host): single smooth trot beside the stationary Noob, then sit & watch
+    let missingTicks = 0;
+    const tickWatch = () => {
       const element = launcher.current;
       if (!element) return;
       const evCenter = readEventScreenCenter(eventId);
@@ -1322,7 +1426,6 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
       const h = element.offsetHeight || 72;
       const curCenterX = element.offsetLeft + curX + w / 2;
 
-      // Pick a safe sidekick offset beside the 3D event so Hamster never covers or blocks clicking it
       const sideOffset = evCenter.x > 110 ? -74 : 74;
       const desiredScreenX = evCenter.x + sideOffset - w / 2;
       const desiredScreenY = evCenter.y + 12 - h / 2;
@@ -1339,36 +1442,22 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
       const dist = Math.hypot(dx, dy);
       const faceToEvent = faceSignForDelta(evCenter.x - curCenterX, -1);
 
-      if (behavior === "watch") {
-        if (dist > 16) {
-          const ms = Math.min(1300, Math.max(280, Math.round((dist / 175) * 1000)));
-          const moveFace = Math.abs(dx) > 4 ? faceSignForDelta(dx, faceToEvent) : faceToEvent;
-          position.current = { x: targetX, y: targetY };
-          setWander({ x: targetX, y: targetY, dx, dy, ms, face: moveFace, moving: true });
-        } else {
-          position.current = { x: curX, y: curY };
-          setWander({ x: curX, y: curY, dx: 0, dy: 0, ms: 0, face: faceToEvent, moving: false });
-          setEventCompanion((prev) =>
-            prev && prev.seq === seq && prev.phase !== "watch" ? { ...prev, phase: "watch" } : prev,
-          );
-        }
-        return;
-      }
-
-      // "chase" behavior: excitedly scamper beside the moving TripOra car like a curious cat
-      if (dist > 22) {
-        const ms = Math.min(1150, Math.max(260, Math.round((dist / 190) * 1000)));
+      if (dist > 16) {
+        const ms = Math.min(1300, Math.max(280, Math.round((dist / 175) * 1000)));
         const moveFace = Math.abs(dx) > 4 ? faceSignForDelta(dx, faceToEvent) : faceToEvent;
         position.current = { x: targetX, y: targetY };
         setWander({ x: targetX, y: targetY, dx, dy, ms, face: moveFace, moving: true });
       } else {
         position.current = { x: curX, y: curY };
         setWander({ x: curX, y: curY, dx: 0, dy: 0, ms: 0, face: faceToEvent, moving: false });
+        setEventCompanion((prev) =>
+          prev && prev.seq === seq && prev.phase !== "watch" ? { ...prev, phase: "watch" } : prev,
+        );
       }
     };
 
-    tickFollow();
-    const timer = window.setInterval(tickFollow, 280);
+    tickWatch();
+    const timer = window.setInterval(tickWatch, 280);
     return () => window.clearInterval(timer);
   }, [eventCompanion?.seq, eventCompanion?.phase, open, group, exiting, dragging, paused, hidden, activeMapEvent]);
 
