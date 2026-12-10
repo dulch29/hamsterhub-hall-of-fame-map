@@ -20,6 +20,9 @@ export const TRIPORA_EVENT_DESCRIPTOR: MapEventDescriptor = {
   highlights: ["TripOra"],
   pose: "curious",
   soundKind: "car-horn",
+  cameraMode: "follow",
+  focusZoom: 3.3,
+  secretHint: "แถบภาคใต้ → กรุงเทพฯ · รถขับเที่ยวสีแดงปริศนา",
   spawnReaction: {
     text: "เอ๊ะ! รถใครขับออกมาจากหาดใหญ่น่ะ?! ลองกดดูสิ!",
     durationMs: 3800,
@@ -44,8 +47,93 @@ export const THE_LAST_HOST_EVENT_DESCRIPTOR: MapEventDescriptor = {
   highlights: ["The Last Host", "NSC 2026"],
   pose: "point",
   soundKind: "game-blip",
+  cameraMode: "focus",
+  focusZoom: 3.2,
+  secretHint: "นครศรีธรรมราช · เกมเมอร์ Roblox กำลังอินสุดขีด",
   spawnReaction: {
     text: "เฮ้ย! นั่นใครมานั่งเล่นเกมอย่างเมามันส์ที่นครศรีฯ น่ะ?!",
+    durationMs: 3800,
+    behavior: "watch",
+  },
+};
+
+export const RE_SLASH_EVENT_DESCRIPTOR: MapEventDescriptor = {
+  id: "re-slash-katana",
+  title: "Re//Slash",
+  badge: "สมุทรปราการ · Asian Game Talent",
+  ariaLabel: "Re//Slash — ดาบคาตานะฟันสไลม์คอมโบที่สมุทรปราการ กดเพื่อให้น้องแฮมสเตอร์แนะนำ",
+  provinceCode: "TH-11",
+  projectTitleHint: "Re//Slash",
+  externalUrl: "https://youtu.be/LhUO186ZWG8",
+  externalLabel: "ดูคลิป YouTube",
+  mapPinLabel: "ดูหมุด Re//Slash",
+  videoUrl: "/projects/re-slash/video.mp4",
+  videoPosterUrl: "/projects/re-slash/poster.jpg",
+  dialogue:
+    "อู้หู!! นั่นมัน Re//Slash ของน้องดินสอจากสมุทรปราการ! เกมอินดี้ Hack and Slash คอมโบฟันดาบสุดมันส์ที่ไปโชว์ในงาน Asian Game Talent Showcase 2026 ด้วยนะ!",
+  highlights: ["Re//Slash", "Asian Game Talent Showcase 2026"],
+  pose: "point",
+  soundKind: "katana-slash",
+  cameraMode: "focus",
+  focusZoom: 3.2,
+  secretHint: "สมุทรปราการ · คาตานะฟันมอนสเตอร์คอมโบรัวๆ",
+  spawnReaction: {
+    text: "อู้หู!! ดาบคาตานะฟันสไลม์คอมโบอย่างไวที่สมุทรปราการน่ะ?!",
+    durationMs: 3800,
+    behavior: "watch",
+  },
+};
+
+export const PROJECT_NONE_X_EVENT_DESCRIPTOR: MapEventDescriptor = {
+  id: "project-none-x",
+  title: "PROJECT NONE X",
+  badge: "กรุงเทพฯ · IoTE KMITL 2026",
+  ariaLabel: "PROJECT NONE X — สนามรบมินิ RTS บน Roblox ของน้องโกเท็น กดเพื่อให้น้องแฮมสเตอร์แนะนำ",
+  provinceCode: "TH-10",
+  projectTitleHint: "PROJECT NONE X",
+  externalUrl: "https://drive.google.com/file/d/1E7ZXnVFuVBDC7QA0rNMAPhl8rUL1xpEF/view?usp=sharing",
+  externalLabel: "ดูคลิปตัวอย่าง",
+  mapPinLabel: "ดูหมุด PROJECT NONE X",
+  videoUrl: "/projects/project-none-x/video.mp4",
+  dialogue:
+    "ว้าว!! นั่นมัน PROJECT NONE X ของน้องโกเท็นจากกรุงเทพฯ! เกมวางแผน RTS บน Roblox สไตล์ Clash Royale ปล่อยยูนิตพลังฟิสิกส์ถล่มป้อมกลาง ที่ได้ไปโชว์ในงาน IoTE KMITL 2026 ด้วยนะ!",
+  highlights: ["PROJECT NONE X", "IoTE KMITL 2026"],
+  pose: "point",
+  soundKind: "rts-cannon",
+  cameraMode: "focus",
+  focusZoom: 3.1,
+  secretHint: "แถบกรุงเทพฯ · สนามรบมินิ RTS กับควายธนู",
+  spawnReaction: {
+    text: "เฮ้ย!! ควายธนูชาร์จพลังพุ่งถล่มป้อมกลางกรุงเทพฯ เลย!!",
+    durationMs: 3800,
+    behavior: "watch",
+  },
+};
+
+export const ESCAPE_ROLLING_EVENT_DESCRIPTOR: MapEventDescriptor = {
+  id: "escape-rolling",
+  title: "Escape Rolling",
+  badge: "กรุงเทพฯ · ชนะเลิศ GameJamX",
+  ariaLabel: "Escape Rolling — ลูกชิ้นกระโดดหนีในหม้อสุกี้เดือดของน้องเป๊ป กดเพื่อให้น้องแฮมสเตอร์แนะนำ",
+  provinceCode: "TH-10",
+  projectTitleHint: "Escape Rolling",
+  externalUrl: "https://www.hamsterhub.co/nest/p/escape-rolling-fd6f2396",
+  externalLabel: "ดูผลงานบน Hamster Nest",
+  mapPinLabel: "ดูหมุด Escape Rolling",
+  videoUrl:
+    "https://pub-1edf364a5206483081ad6407a8739e13.r2.dev/profile-projects/member/6595630d26083d766c3c2497/2026-11-27/video-escape-rolling-under20MB-80ed1d26d2c13741.mp4",
+  videoPosterUrl:
+    "https://pub-1edf364a5206483081ad6407a8739e13.r2.dev/profile-projects/member/6595630d26083d766c3c2497/2026-11-27/cover-fp_i6P-792e9a99cda151d2.png",
+  dialogue:
+    "โอ้โห!! นั่นมัน Escape Rolling ของน้องเป๊ปจากกรุงเทพฯ! เกม Platformer สุดปั่นที่ให้เราเป็นลูกชิ้นกระโดดหลบผักหนีออกจากหม้อสุกี้เดือด ทำใน 48 ชม. ธีม 'ร้อน' จนคว้ารางวัลชนะเลิศ HamsterHub GameJamX เลยนะ!",
+  highlights: ["Escape Rolling", "HamsterHub GameJamX"],
+  pose: "point",
+  soundKind: "hotpot-boing",
+  cameraMode: "focus",
+  focusZoom: 3.2,
+  secretHint: "แถบกรุงเทพฯ · หม้อสุกี้เดือดๆ มีอะไรกระโดดอยู่",
+  spawnReaction: {
+    text: "ร้อนๆ!! ลูกชิ้นกำลังกระโดดหนีออกจากหม้อสุกี้ที่กรุงเทพฯ!!",
     durationMs: 3800,
     behavior: "watch",
   },
@@ -54,6 +142,9 @@ export const THE_LAST_HOST_EVENT_DESCRIPTOR: MapEventDescriptor = {
 export const MAP_EVENTS: readonly MapEventDescriptor[] = [
   TRIPORA_EVENT_DESCRIPTOR,
   THE_LAST_HOST_EVENT_DESCRIPTOR,
+  RE_SLASH_EVENT_DESCRIPTOR,
+  PROJECT_NONE_X_EVENT_DESCRIPTOR,
+  ESCAPE_ROLLING_EVENT_DESCRIPTOR,
 ];
 
 export function getMapEventById(id: MapEventId | null | undefined): MapEventDescriptor | null {

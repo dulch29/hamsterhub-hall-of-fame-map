@@ -1,4 +1,7 @@
 import * as THREE from "three";
+import { createEscapeRollingEvent } from "./escapeRollingEvent";
+import { createProjectNoneXEvent } from "./projectNoneXEvent";
+import { createReSlashEvent } from "./reSlashEvent";
 import { createTheLastHostEvent } from "./theLastHostEvent";
 import { createTripOraEvent } from "./tripOraEvent";
 import type { MapEventActor, MapEventDescriptor, MapEventId, MapEventUpdateContext } from "./types";
@@ -10,6 +13,8 @@ export interface MapEventManager {
   update(ctx: MapEventUpdateContext): boolean;
   setPinnedEvent(id: MapEventId | null): void;
   getActiveEventId(): MapEventId | null;
+  getEventAnchor(id: MapEventId, target: THREE.Vector3): boolean;
+  summonEvent(id: MapEventId): boolean;
   pick(clientX: number, clientY: number, rect: DOMRect, camera: THREE.Camera): MapEventDescriptor | null;
   hover(clientX: number, clientY: number, rect: DOMRect, camera: THREE.Camera): {
     descriptor: MapEventDescriptor | null;
@@ -49,6 +54,9 @@ export function createMapEventManager(
   const actors: MapEventActor[] = options.actors ?? [
     createTripOraEvent({ surfaceY: options.surfaceY }),
     createTheLastHostEvent({ surfaceY: options.surfaceY }),
+    createReSlashEvent({ surfaceY: options.surfaceY }),
+    createProjectNoneXEvent({ surfaceY: options.surfaceY }),
+    createEscapeRollingEvent({ surfaceY: options.surfaceY }),
   ];
   const actorById = new Map<MapEventId, MapEventActor>();
   const targetToActor = new Map<THREE.Object3D, MapEventActor>();
@@ -102,6 +110,34 @@ export function createMapEventManager(
       if (activeIndex < 0 || activeIndex >= actors.length) return null;
       const actor = actors[activeIndex]!;
       return actor.isInteractive() ? actor.id : null;
+    },
+
+    getEventAnchor(id, target) {
+      const actor = actorById.get(id);
+      if (!actor || !actor.isInteractive()) return false;
+      actor.getWorldAnchor(target);
+      return true;
+    },
+
+    summonEvent(id) {
+      const idx = actors.findIndex((actor) => actor.id === id);
+      if (idx < 0) return false;
+      const targetActor = actors[idx]!;
+      if (targetActor.isInteractive()) {
+        activeIndex = idx;
+        return true;
+      }
+      for (const actor of actors) {
+        if (actor !== targetActor) {
+          actor.stop();
+        }
+      }
+      hoveredId = null;
+      activeIndex = idx;
+      cooldownRemaining = cooldownDuration;
+      targetActor.start();
+      options.onEventSpawn?.(targetActor.id);
+      return true;
     },
 
     update(ctx: MapEventUpdateContext): boolean {

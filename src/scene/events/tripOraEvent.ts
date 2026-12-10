@@ -277,6 +277,18 @@ export function createTripOraEvent(options: { surfaceY: number }): MapEventActor
       spawnBurst(8);
     },
 
+    stop() {
+      lifecycle = "idle";
+      phaseElapsed = 0;
+      hoverTarget = 0;
+      hoverAmount = 0;
+      clickJumpTimer = 0;
+      puffTimer = 0;
+      root.visible = false;
+      pulseRing.reset();
+      updateParticles(0, true);
+    },
+
     isInteractive() {
       return lifecycle === "entering" || lifecycle === "active";
     },

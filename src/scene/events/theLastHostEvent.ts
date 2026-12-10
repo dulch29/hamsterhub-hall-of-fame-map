@@ -258,6 +258,18 @@ export function createTheLastHostEvent(options: { surfaceY: number }): TheLastHo
       spawnConfetti(10, GAMING_SPARK_PALETTE);
     },
 
+    stop() {
+      lifecycle = "idle";
+      phaseElapsed = 0;
+      hoverTarget = 0;
+      hoverAmount = 0;
+      clickCelebrateTimer = 0;
+      clickHopTimer = 0;
+      root.visible = false;
+      pulseRing.reset();
+      updateParticles(0, true);
+    },
+
     isInteractive() {
       return lifecycle === "entering" || lifecycle === "active";
     },

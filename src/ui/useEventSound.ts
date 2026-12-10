@@ -182,6 +182,145 @@ export function useEventSound() {
         return;
       }
 
+      if (kind === "katana-slash") {
+        // Re//Slash Click: Dual rapid katana air-whoosh slashes + crisp steel ring + combo chime
+        [0, 0.12].forEach((offset, idx) => {
+          const t0 = now + offset;
+          const noise = ctx.createBufferSource();
+          noise.buffer = getNoiseBuffer(ctx);
+          const bp = ctx.createBiquadFilter();
+          bp.type = "bandpass";
+          bp.frequency.setValueAtTime(idx === 0 ? 2500 : 2900, t0);
+          bp.frequency.exponentialRampToValueAtTime(620, t0 + 0.11);
+          bp.Q.setValueAtTime(1.6, t0);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(0.06, t0 + 0.014);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.13);
+          noise.connect(bp);
+          bp.connect(g);
+          g.connect(master);
+          noise.start(t0);
+          noise.stop(t0 + 0.14);
+
+          // Metallic steel slice harmonic
+          const ring = ctx.createOscillator();
+          const rg = ctx.createGain();
+          ring.type = "sine";
+          ring.frequency.setValueAtTime(idx === 0 ? 1480 : 1975.5, t0);
+          ring.frequency.exponentialRampToValueAtTime(idx === 0 ? 1175 : 1568, t0 + 0.14);
+          rg.gain.setValueAtTime(0.0001, t0);
+          rg.gain.linearRampToValueAtTime(0.032, t0 + 0.008);
+          rg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+          ring.connect(rg);
+          rg.connect(master);
+          ring.start(t0);
+          ring.stop(t0 + 0.18);
+        });
+
+        // Bright anime combo-clear chime (E5 -> B5 -> E6)
+        [659.25, 987.77, 1318.51].forEach((freq, idx) => {
+          const t0 = now + 0.24 + idx * 0.055;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, t0);
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.linearRampToValueAtTime(0.036, t0 + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+          osc.connect(gain);
+          gain.connect(master);
+          osc.start(t0);
+          osc.stop(t0 + 0.24);
+        });
+        return;
+      }
+
+      if (kind === "rts-cannon") {
+        // PROJECT NONE X Click: Physics mortar launch thump + energy swoosh + RTS victory chime
+        const thump = ctx.createOscillator();
+        const thumpGain = ctx.createGain();
+        thump.type = "triangle";
+        thump.frequency.setValueAtTime(210, now);
+        thump.frequency.exponentialRampToValueAtTime(62, now + 0.13);
+        thumpGain.gain.setValueAtTime(0.0001, now);
+        thumpGain.gain.linearRampToValueAtTime(0.068, now + 0.01);
+        thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+        thump.connect(thumpGain);
+        thumpGain.connect(master);
+        thump.start(now);
+        thump.stop(now + 0.16);
+
+        // Filtered impact burst swoosh
+        const burst = ctx.createBufferSource();
+        burst.buffer = getNoiseBuffer(ctx);
+        const bp = ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime(920, now + 0.06);
+        bp.frequency.exponentialRampToValueAtTime(360, now + 0.22);
+        bp.Q.setValueAtTime(1.4, now + 0.06);
+        const bg = ctx.createGain();
+        bg.gain.setValueAtTime(0.0001, now + 0.06);
+        bg.gain.linearRampToValueAtTime(0.048, now + 0.085);
+        bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.23);
+        burst.connect(bp);
+        bp.connect(bg);
+        bg.connect(master);
+        burst.start(now + 0.06);
+        burst.stop(now + 0.24);
+
+        // Strategy victory chime (C5 -> E5 -> G5 -> C6)
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+          const t0 = now + 0.18 + idx * 0.052;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, t0);
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.linearRampToValueAtTime(0.036, t0 + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.24);
+          osc.connect(gain);
+          gain.connect(master);
+          osc.start(t0);
+          osc.stop(t0 + 0.26);
+        });
+        return;
+      }
+
+      if (kind === "hotpot-boing") {
+        // Escape Rolling Click: Bouncy platformer meatball boing + GameJam victory chime
+        const boing = ctx.createOscillator();
+        const boingGain = ctx.createGain();
+        boing.type = "triangle";
+        boing.frequency.setValueAtTime(240, now);
+        boing.frequency.exponentialRampToValueAtTime(620, now + 0.085);
+        boing.frequency.exponentialRampToValueAtTime(410, now + 0.19);
+        boingGain.gain.setValueAtTime(0.0001, now);
+        boingGain.gain.linearRampToValueAtTime(0.062, now + 0.012);
+        boingGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.21);
+        boing.connect(boingGain);
+        boingGain.connect(master);
+        boing.start(now);
+        boing.stop(now + 0.22);
+
+        // Cheerful GameJam victory arpeggio (F5 -> A5 -> C6 -> F6)
+        [698.46, 880.0, 1046.5, 1396.91].forEach((freq, idx) => {
+          const t0 = now + 0.16 + idx * 0.05;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, t0);
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.linearRampToValueAtTime(0.034, t0 + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.24);
+          osc.connect(gain);
+          gain.connect(master);
+          osc.start(t0);
+          osc.stop(t0 + 0.26);
+        });
+        return;
+      }
+
       // "game-blip" — Retro-modern Video Game Power-Up + Coin Shimmer (The Last Host)
       // 1. Tight arcade pop punch (180Hz -> 92Hz)
       const popOsc = ctx.createOscillator();
@@ -329,6 +468,106 @@ export function useEventSound() {
         return;
       }
 
+      if (kind === "katana-slash") {
+        // Re//Slash Spawn: Crisp katana unsheathe shimmer ("ชวิ้ง!")
+        const noise = ctx.createBufferSource();
+        noise.buffer = getNoiseBuffer(ctx);
+        const bp = ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime(1600, now);
+        bp.frequency.exponentialRampToValueAtTime(4200, now + 0.18);
+        bp.Q.setValueAtTime(2.6, now);
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.0001, now);
+        ng.gain.linearRampToValueAtTime(0.036, now + 0.035);
+        ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+        noise.connect(bp);
+        bp.connect(ng);
+        ng.connect(master);
+        noise.start(now);
+        noise.stop(now + 0.22);
+
+        [1760, 2637.02].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + 0.02);
+          gain.gain.setValueAtTime(0.0001, now + 0.02);
+          gain.gain.linearRampToValueAtTime(idx === 0 ? 0.026 : 0.016, now + 0.035);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+          osc.connect(gain);
+          gain.connect(master);
+          osc.start(now + 0.02);
+          osc.stop(now + 0.36);
+        });
+        return;
+      }
+
+      if (kind === "rts-cannon") {
+        // PROJECT NONE X Spawn: Warm mini-RTS match-start horn triad (G4 -> C5 -> E5)
+        const hornFilter = ctx.createBiquadFilter();
+        hornFilter.type = "lowpass";
+        hornFilter.frequency.setValueAtTime(1450, now);
+        hornFilter.connect(master);
+
+        [392.0, 523.25, 659.25].forEach((freq, idx) => {
+          const t0 = now + idx * 0.07;
+          const duration = idx === 2 ? 0.26 : 0.11;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(freq, t0);
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.linearRampToValueAtTime(0.026, t0 + 0.014);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+          osc.connect(gain);
+          gain.connect(hornFilter);
+          osc.start(t0);
+          osc.stop(t0 + duration + 0.02);
+        });
+        return;
+      }
+
+      if (kind === "hotpot-boing") {
+        // Escape Rolling Spawn: Cozy boiling suki bubble-pop cascade + soft steam hiss
+        [
+          [320, 520, 0],
+          [410, 650, 0.065],
+          [360, 580, 0.13],
+          [480, 740, 0.195],
+        ].forEach(([fStart, fEnd, offset]) => {
+          const t0 = now + offset!;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(fStart!, t0);
+          osc.frequency.exponentialRampToValueAtTime(fEnd!, t0 + 0.055);
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.linearRampToValueAtTime(0.03, t0 + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.065);
+          osc.connect(gain);
+          gain.connect(master);
+          osc.start(t0);
+          osc.stop(t0 + 0.075);
+        });
+
+        const steam = ctx.createBufferSource();
+        steam.buffer = getNoiseBuffer(ctx);
+        const hp = ctx.createBiquadFilter();
+        hp.type = "highpass";
+        hp.frequency.setValueAtTime(2200, now);
+        const sg = ctx.createGain();
+        sg.gain.setValueAtTime(0.0001, now);
+        sg.gain.linearRampToValueAtTime(0.012, now + 0.06);
+        sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+        steam.connect(hp);
+        hp.connect(sg);
+        sg.connect(master);
+        steam.start(now);
+        steam.stop(now + 0.3);
+        return;
+      }
+
       // The Last Host Spawn: Soft console/game boot chime (C5 -> G5 -> C6)
       const bootNotes = [523.25, 783.99, 1046.5];
       bootNotes.forEach((freq, idx) => {
@@ -350,5 +589,38 @@ export function useEventSound() {
     [getNoiseBuffer],
   );
 
-  return { play, playSpawn };
+  const playSecretFound = useCallback(
+    (allComplete = false) => {
+      const ctx = ensureContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime + 0.14;
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(0.75, now);
+      master.connect(ctx.destination);
+
+      // Ascending celesta secret-discovery chime (G5 -> B5 -> D6 -> G6)
+      const notes = allComplete
+        ? [783.99, 987.77, 1174.66, 1567.98, 1975.53]
+        : [783.99, 987.77, 1174.66, 1567.98];
+      notes.forEach((freq, idx) => {
+        const t0 = now + idx * 0.068;
+        const duration = idx === notes.length - 1 ? 0.36 : 0.18;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(0.038, t0 + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+        osc.connect(gain);
+        gain.connect(master);
+        osc.start(t0);
+        osc.stop(t0 + duration + 0.02);
+      });
+    },
+    [ensureContext],
+  );
+
+  return { play, playSpawn, playSecretFound };
 }

@@ -1724,6 +1724,12 @@ export function CharacterGuides({ groups, group, studentId, competitionId, stude
         <div className="guide-promo__link-card">
           <div className="guide-promo__card-head">
             <span className="guide-promo__category">{activeMapEvent.badge}</span>
+            {activeMapEvent.cameraMode === "follow" && (
+              <span className="guide-event__follow-tag" data-follow-indicator="">
+                <span className="guide-event__follow-dot" aria-hidden="true" />
+                กำลังติดตาม
+              </span>
+            )}
             <button
               type="button"
               className="guide-promo__close"

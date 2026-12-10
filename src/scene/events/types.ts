@@ -6,9 +6,14 @@ import type { MascotPose } from "../../ui/mascotSprites";
  * Unique identifier for interactive 3D Living Map Events.
  * Extend this union as new events are added (e.g. `"the-last-host-roblox"`).
  */
-export type MapEventId = "trip-ora-car" | "the-last-host-roblox";
+export type MapEventId =
+  | "trip-ora-car"
+  | "the-last-host-roblox"
+  | "re-slash-katana"
+  | "project-none-x"
+  | "escape-rolling";
 
-export type MapEventSoundKind = "car-horn" | "game-blip";
+export type MapEventSoundKind = "car-horn" | "game-blip" | "katana-slash" | "rts-cannon" | "hotpot-boing";
 
 export type MapEventLifecycle = "idle" | "entering" | "active" | "exiting" | "finished";
 
@@ -38,6 +43,9 @@ export interface MapEventDescriptor {
   readonly highlights: readonly string[];
   readonly pose: MascotPose;
   readonly soundKind: MapEventSoundKind;
+  readonly cameraMode: "focus" | "follow";
+  readonly focusZoom: number;
+  readonly secretHint: string;
 }
 
 export interface MapEventUpdateContext {
@@ -57,6 +65,8 @@ export interface MapEventActor {
   readonly state: MapEventLifecycle;
   /** Launches one limited-run cycle of this event. */
   start(): void;
+  /** Immediately resets this event back to idle and hides its visuals. */
+  stop(): void;
   /** True while the actor is visible and clickable/focusable. */
   isInteractive(): boolean;
   /** Advances motion/VFX; returns true when visuals changed and the scene should render. */

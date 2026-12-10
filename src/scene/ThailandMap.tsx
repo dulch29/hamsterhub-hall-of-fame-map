@@ -19,6 +19,7 @@ import {
 import { decorateAward } from "./awardDecoration";
 import { createAwardBeacons } from "./awardBeacon";
 import { createBuildingFireworks } from "./fireworks";
+import { getMapEventById } from "./events/eventRegistry";
 import { createMapEventManager } from "./events/mapEventManager";
 import type { MapEventId } from "./events/types";
 import { landingHeight, prepareLandingCamera, LANDING_DURATION } from "./provinceLanding";
@@ -43,7 +44,9 @@ type Props = {
   awardFocus?: { request: number; kidId: string; animate: boolean } | null;
   onMapEventSelect?: (eventId: MapEventId) => void;
   onMapEventSpawn?: (eventId: MapEventId) => void;
+  onMapEventDismiss?: () => void;
   activeMapEventId?: MapEventId | null;
+  summonMapEvent?: { id: MapEventId; request: number } | null;
 };
 const mapPoint = (lng: number, lat: number) => {
   const point = projectLngLat({ lng, lat });
@@ -64,6 +67,7 @@ export default function ThailandMap(props: Props) {
     dismissAward: (animate: boolean) => void;
     focusAward: (kidId: string, animate: boolean) => void;
     pinMapEvent: (id: MapEventId | null) => void;
+    summonMapEvent: (id: MapEventId) => void;
   } | null>(null);
   const updateKids = useRef<((kids: readonly Kid[]) => void) | null>(null);
   useEffect(() => {
@@ -313,12 +317,21 @@ export default function ThailandMap(props: Props) {
     let selectedPinId: string | null = null;
     let reportedSelection = "";
     let awardReturnView: { position: THREE.Vector3; target: THREE.Vector3; zoom: number } | null = null;
+    let eventReturnView: { position: THREE.Vector3; target: THREE.Vector3; zoom: number } | null = null;
+    let trackedEventId: MapEventId | null = null;
+    let trackedEventFollow = false;
+    const eventAnchorScratch = new THREE.Vector3();
+    const eventFrameOffsetScratch = new THREE.Vector3();
+    const eventDesiredTargetScratch = new THREE.Vector3();
+    const eventDeltaScratch = new THREE.Vector3();
     let hoveredMarkerKey: string | null = null;
     let stopped = false;
     let contextLost = false;
     let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
     element.dataset.context = "ready";
     element.dataset.moving = "false";
+    element.dataset.trackedEvent = "";
+    element.dataset.cameraFollow = "false";
     let sceneDirty = true;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const landingOrder = [...provinceGroups.values()]
@@ -374,6 +387,7 @@ export default function ThailandMap(props: Props) {
     const moveCamera = (
       position: THREE.Vector3, target: THREE.Vector3, zoom: number, animate: boolean,
       onComplete?: () => void,
+      options?: { durationMs?: number; getDynamicTarget?: () => THREE.Vector3 | null },
     ) => {
       finishLanding();
       stopCamera();
@@ -383,16 +397,22 @@ export default function ThailandMap(props: Props) {
       const fromPosition = camera.position.clone();
       const fromTarget = controls.target.clone();
       const fromZoom = camera.zoom;
-      const duration = animate && !contextLost && !reducedMotion.matches && !document.hidden ? 240 : 0;
+      const baseOffset = position.clone().sub(target);
+      const duration = animate && !contextLost && !reducedMotion.matches && !document.hidden
+        ? (options?.durationMs ?? 240)
+        : 0;
       const start = performance.now();
       movingCamera = true;
       element.dataset.moving = "true";
+      const dynamicPos = new THREE.Vector3();
       const tick = (now: number) => {
         if (stopped) return;
         const progress = duration ? THREE.MathUtils.clamp((now - start) / duration, 0, 1) : 1;
         const eased = 1 - (1 - progress) ** 3;
-        camera.position.lerpVectors(fromPosition, position, eased);
-        controls.target.lerpVectors(fromTarget, target, eased);
+        const liveTarget = options?.getDynamicTarget?.() ?? target;
+        dynamicPos.copy(liveTarget).add(baseOffset);
+        camera.position.lerpVectors(fromPosition, dynamicPos, eased);
+        controls.target.lerpVectors(fromTarget, liveTarget, eased);
         camera.zoom = THREE.MathUtils.lerp(fromZoom, zoom, eased);
         camera.updateProjectionMatrix();
         controls.update();
@@ -406,6 +426,80 @@ export default function ThailandMap(props: Props) {
       };
       finishCamera = () => tick(start + duration);
       tick(start);
+    };
+    const computeEventFrameTarget = (anchor: THREE.Vector3, zoom: number, out: THREE.Vector3): THREE.Vector3 => {
+      out.set(
+        THREE.MathUtils.clamp(anchor.x, -5.5, 5.5),
+        anchor.y,
+        THREE.MathUtils.clamp(anchor.z, -8.5, 8.5),
+      );
+      const portraitPhone = width <= 700 && !isLandscapePhone({ width, height });
+      if (portraitPhone) {
+        eventFrameOffsetScratch
+          .setFromMatrixColumn(camera.matrixWorld, 1)
+          .multiplyScalar((-0.12 * (camera.top - camera.bottom)) / zoom);
+        out.add(eventFrameOffsetScratch);
+      } else {
+        eventFrameOffsetScratch
+          .setFromMatrixColumn(camera.matrixWorld, 0)
+          .multiplyScalar((-0.12 * (camera.right - camera.left)) / zoom);
+        out.add(eventFrameOffsetScratch);
+      }
+      return out;
+    };
+    const focusMapEventCamera = (id: MapEventId, animate: boolean) => {
+      if (!props.preview || !mapEvents) return;
+      const descriptor = getMapEventById(id);
+      if (!descriptor) return;
+      if (!mapEvents.getEventAnchor(id, eventAnchorScratch)) return;
+
+      finishLanding();
+      if (!eventReturnView) {
+        eventReturnView = awardReturnView
+          ? {
+              position: awardReturnView.position.clone(),
+              target: awardReturnView.target.clone(),
+              zoom: awardReturnView.zoom,
+            }
+          : {
+              position: camera.position.clone(),
+              target: controls.target.clone(),
+              zoom: camera.zoom,
+            };
+      }
+      trackedEventId = id;
+      trackedEventFollow = descriptor.cameraMode === "follow";
+      element.dataset.trackedEvent = id;
+      element.dataset.cameraFollow = String(trackedEventFollow);
+
+      const targetZoom = Math.min(controls.maxZoom, Math.max(camera.zoom, descriptor.focusZoom));
+      const desiredTarget = computeEventFrameTarget(eventAnchorScratch, targetZoom, new THREE.Vector3());
+      const camOffset = camera.position.clone().sub(controls.target);
+      const desiredPos = desiredTarget.clone().add(camOffset);
+
+      moveCamera(desiredPos, desiredTarget, targetZoom, animate, undefined, {
+        durationMs: 360,
+        getDynamicTarget: trackedEventFollow
+          ? () => {
+              if (!mapEvents.getEventAnchor(id, eventAnchorScratch)) return null;
+              return computeEventFrameTarget(eventAnchorScratch, targetZoom, eventDesiredTargetScratch);
+            }
+          : undefined,
+      });
+    };
+    const releaseMapEventCamera = (restoreView: boolean, animate: boolean) => {
+      trackedEventId = null;
+      trackedEventFollow = false;
+      element.dataset.trackedEvent = "";
+      element.dataset.cameraFollow = "false";
+      if (restoreView && eventReturnView && selectedPinId === null) {
+        const view = eventReturnView;
+        moveCamera(view.position, view.target, view.zoom, animate, () => {
+          eventReturnView = null;
+        }, { durationMs: 320 });
+      } else {
+        eventReturnView = null;
+      }
     };
     const draw = () => {
       if (stopped || contextLost) return;
@@ -859,13 +953,35 @@ export default function ThailandMap(props: Props) {
         paused: mapEventsPaused,
         reducedMotion: reducedMotion.matches,
       }) ?? false;
-      const activeMotion = awardsTurning || stillBursting || eventsActive;
+      let cameraFollowed = false;
+      if (
+        trackedEventId &&
+        trackedEventFollow &&
+        !movingCamera &&
+        !awardsPaused &&
+        selectedPinId === null &&
+        mapEvents?.getEventAnchor(trackedEventId, eventAnchorScratch)
+      ) {
+        computeEventFrameTarget(eventAnchorScratch, camera.zoom, eventDesiredTargetScratch);
+        const alpha = 1 - Math.exp(-10 * (dtMs / 1000));
+        eventDeltaScratch.subVectors(eventDesiredTargetScratch, controls.target).multiplyScalar(alpha);
+        if (eventDeltaScratch.lengthSq() > 1e-8) {
+          controls.target.add(eventDeltaScratch);
+          camera.position.add(eventDeltaScratch);
+          controls.update();
+          sceneDirty = true;
+          cameraFollowed = true;
+        }
+      }
+      const activeMotion = awardsTurning || stillBursting || eventsActive || cameraFollowed;
       if (!activeMotion && selectedPinId !== null) {
         lastAwardFrame = null;
         return;
       }
       // Camera/landing frames also render awards; idle motion is throttled (~24 FPS) and pauses while reading a card.
-      if (landingComplete && !movingCamera && (awardPlacements.length || stillBursting || eventsActive) && !frame) {
+      if (cameraFollowed && landingComplete && !movingCamera && !frame) {
+        draw();
+      } else if (landingComplete && !movingCamera && (awardPlacements.length || stillBursting || eventsActive) && !frame) {
         if (activeMotion || now - lastIdleRender >= IDLE_FRAME_MS) {
           lastIdleRender = now;
           updateAwardMatrices();
@@ -936,6 +1052,7 @@ export default function ThailandMap(props: Props) {
     const dismissBackground = () => {
       hoveredMarkerKey = null;
       if (selectedPinId && callbacks.current.onAwardDismissRequest) callbacks.current.onAwardDismissRequest(true);
+      else if (trackedEventId && callbacks.current.onMapEventDismiss) callbacks.current.onMapEventDismiss();
       else dismissAward(true);
     };
     let backgroundPointer: { id: number; x: number; y: number } | null = null;
@@ -1157,6 +1274,16 @@ export default function ThailandMap(props: Props) {
       const width = element.clientWidth;
       const height = element.clientHeight;
       finishLanding();
+      if (trackedEventId) {
+        awardReturnView ??= eventReturnView
+          ? {
+              position: eventReturnView.position.clone(),
+              target: eventReturnView.target.clone(),
+              zoom: eventReturnView.zoom,
+            }
+          : null;
+        releaseMapEventCamera(false, false);
+      }
       awardReturnView ??= { position: camera.position.clone(), target: controls.target.clone(), zoom: camera.zoom };
       selectedPinId = id;
       sceneDirty = true;
@@ -1190,6 +1317,25 @@ export default function ThailandMap(props: Props) {
       },
       pinMapEvent: (id) => {
         mapEvents?.setPinnedEvent(id);
+        if (id) {
+          if (trackedEventId !== id) {
+            focusMapEventCamera(id, !reducedMotion.matches);
+          }
+        } else if (trackedEventId) {
+          releaseMapEventCamera(selectedPinId === null, !reducedMotion.matches);
+        }
+      },
+      summonMapEvent: (id) => {
+        if (!mapEvents) return;
+        mapEvents.summonEvent(id);
+        mapEvents.setPinnedEvent(id);
+        mapEvents.triggerClick(id);
+        focusMapEventCamera(id, !reducedMotion.matches);
+        sceneDirty = true;
+        if (!awardFrame && !stopped && !contextLost && !reducedMotion.matches && !document.hidden) {
+          awardFrame = requestAnimationFrame(tickAwards);
+        }
+        requestDraw();
       },
       zoom: (factor, animate) => {
         if (!selectedPinId) awardReturnView = null;
@@ -1278,6 +1424,11 @@ export default function ThailandMap(props: Props) {
   useEffect(() => {
     actions.current?.pinMapEvent(props.activeMapEventId ?? null);
   }, [props.activeMapEventId]);
+  useEffect(() => {
+    if (props.summonMapEvent?.request) {
+      actions.current?.summonMapEvent(props.summonMapEvent.id);
+    }
+  }, [props.summonMapEvent]);
   useEffect(() => { actions.current?.pauseAwards(motionPaused); }, [motionPaused]);
   useEffect(() => {
     const stage = host.current?.parentElement;

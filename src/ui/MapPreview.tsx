@@ -11,6 +11,8 @@ import { MapBoundary } from "./MapBoundary";
 import { AwardDiscovery } from "./AwardDiscovery";
 import { useBubbleSound } from "./useBubbleSound";
 import { useEventSound } from "./useEventSound";
+import { useSecretEvents } from "./useSecretEvents";
+import { SecretCodex } from "./SecretCodex";
 import { getMapEventById } from "../scene/events/eventRegistry";
 import type { MapEventId } from "../scene/events/types";
 import { CharacterGuides, ENABLE_EXPLAINER_SPEECH_BUBBLE } from "./CharacterGuides";
@@ -108,7 +110,10 @@ export function MapPreview() {
   const restoreRecipientFocus = useRef(false);
   const sound = useBubbleSound();
   const eventSound = useEventSound();
+  const secrets = useSecretEvents();
+  const [codexOpen, setCodexOpen] = useState(false);
   const [activeMapEventId, setActiveMapEventId] = useState<MapEventId | null>(null);
+  const [summonMapEvent, setSummonMapEvent] = useState<{ id: MapEventId; request: number } | null>(null);
   const [spawnedMapEvent, setSpawnedMapEvent] = useState<{ id: MapEventId; seq: number } | null>(null);
   const activeMapEvent = useMemo(() => getMapEventById(activeMapEventId), [activeMapEventId]);
   const handleMapEventSpawn = useCallback((id: MapEventId) => {
@@ -300,12 +305,30 @@ export function MapPreview() {
     const descriptor = getMapEventById(id);
     if (!descriptor) return;
     cancelGuideWalkthrough();
+    setCodexOpen(false);
     if (currentGroup.current !== null) {
       completeGroupClose(true);
     }
     eventSound.play(descriptor.soundKind);
+    const isNew = secrets.markDiscovered(id);
+    if (isNew) {
+      eventSound.playSecretFound(secrets.discoveredCount + 1 >= secrets.totalCount);
+    }
     setActiveMapEventId(id);
-  }, [cancelGuideWalkthrough, completeGroupClose, eventSound]);
+  }, [cancelGuideWalkthrough, completeGroupClose, eventSound, secrets]);
+  const handleSummonSecret = useCallback((id: MapEventId) => {
+    const descriptor = getMapEventById(id);
+    if (!descriptor) return;
+    cancelGuideWalkthrough();
+    setCodexOpen(false);
+    if (currentGroup.current !== null) {
+      completeGroupClose(true);
+    }
+    eventSound.play(descriptor.soundKind);
+    secrets.markDiscovered(id);
+    setSummonMapEvent((prev) => ({ id, request: (prev?.request ?? 0) + 1 }));
+    setActiveMapEventId(id);
+  }, [cancelGuideWalkthrough, completeGroupClose, eventSound, secrets]);
   useLayoutEffect(() => {
     // After a successful retry the Retry button is gone; keep keyboard focus on the page's persistent entry point.
     if (mapAttempt && !failed) document.querySelector<HTMLElement>(".guide-launcher")?.focus({ preventScroll: true });
@@ -355,7 +378,20 @@ export function MapPreview() {
       aria-label="Hall of Fame map preview" lang="th"
       onKeyDownCapture={(event) => {
         if (event.target instanceof Element && event.target.closest(".guide-panel")) return;
-        if (event.key !== "Escape" || !group) return;
+        if (event.key !== "Escape") return;
+        if (codexOpen) {
+          event.preventDefault();
+          event.stopPropagation();
+          setCodexOpen(false);
+          return;
+        }
+        if (activeMapEventId && !group) {
+          event.preventDefault();
+          event.stopPropagation();
+          setActiveMapEventId(null);
+          return;
+        }
+        if (!group) return;
         event.preventDefault();
         event.stopPropagation();
         cancelGuideWalkthrough();
@@ -371,6 +407,17 @@ export function MapPreview() {
         <span className="brand-mark__divider" aria-hidden="true">|</span>
         <span className="brand-mark__subtitle">Hall of Fame</span>
       </a>
+      <SecretCodex
+        discoveredSet={secrets.discoveredSet}
+        discoveredCount={secrets.discoveredCount}
+        totalCount={secrets.totalCount}
+        allDiscovered={secrets.allDiscovered}
+        recentDiscovery={secrets.recentDiscovery}
+        open={codexOpen}
+        hidden={Boolean(group)}
+        onOpenChange={setCodexOpen}
+        onSummonSecret={handleSummonSecret}
+      />
       <a className="credits-link" href="/credits.txt" target="_blank" rel="noopener noreferrer"
         aria-label="ที่มาแผนที่ / Map credits" title="ที่มาแผนที่ / Map credits">
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
@@ -404,7 +451,9 @@ export function MapPreview() {
               onAwardSelection={onSelection} onAwardDismissRequest={closeGroup} awardDismissal={dismissal}
               awardFocus={awardFocus} onMapEventSelect={handleMapEventSelect}
               onMapEventSpawn={handleMapEventSpawn}
-              activeMapEventId={activeMapEventId} />
+              onMapEventDismiss={dismissMapEvent}
+              activeMapEventId={activeMapEventId}
+              summonMapEvent={summonMapEvent} />
           </Suspense>
         </MapBoundary>
       ) : (

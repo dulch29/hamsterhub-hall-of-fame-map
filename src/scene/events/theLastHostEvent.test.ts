@@ -120,7 +120,7 @@ test("clicking The Last Host Noob while paused triggers victory reaction without
   actor.dispose();
 });
 
-test("createMapEventManager alternates turns and fires onEventSpawn between trip-ora-car and the-last-host-roblox", () => {
+test("createMapEventManager alternates turns and fires onEventSpawn across all registered events", () => {
   const scene = new THREE.Scene();
   const spawned: string[] = [];
   const manager = createMapEventManager(scene, {
@@ -133,8 +133,8 @@ test("createMapEventManager alternates turns and fires onEventSpawn between trip
   let t = 0;
   const order: string[] = [];
   let prev: string | null = null;
-  // Simulate ~46 seconds total to cover Turn 1 (TripOra) -> cooldown -> Turn 2 (The Last Host) -> cooldown -> Turn 3 (TripOra)
-  for (let i = 0; i < 950; i++) {
+  // Simulate ~112 seconds total to cover all 5 events and wrap back to TripOra
+  for (let i = 0; i < 2300; i++) {
     t += 0.05;
     manager.update({ dtSec: 0.05, timeSec: t, paused: false, reducedMotion: false });
     const active = manager.getActiveEventId();
@@ -144,19 +144,50 @@ test("createMapEventManager alternates turns and fires onEventSpawn between trip
     } else if (!active) {
       prev = null;
     }
-    if (order.length >= 3) break;
+    if (order.length >= 6) break;
   }
 
-  assert.deepEqual(order.slice(0, 3), [
+  assert.deepEqual(order.slice(0, 6), [
     "trip-ora-car",
     "the-last-host-roblox",
+    "re-slash-katana",
+    "project-none-x",
+    "escape-rolling",
     "trip-ora-car",
   ]);
-  assert.deepEqual(spawned.slice(0, 3), [
+  assert.deepEqual(spawned.slice(0, 6), [
     "trip-ora-car",
     "the-last-host-roblox",
+    "re-slash-katana",
+    "project-none-x",
+    "escape-rolling",
     "trip-ora-car",
   ]);
+  manager.dispose();
+});
+
+test("createMapEventManager.summonEvent switches cleanly to target event and exposes live world anchor", () => {
+  const scene = new THREE.Scene();
+  const manager = createMapEventManager(scene, {
+    surfaceY: 0.24,
+    initialDelaySec: 0.05,
+    cooldownSec: 0.3,
+  });
+
+  // Start TripOra first
+  manager.update({ dtSec: 0.05, timeSec: 0.05, paused: false, reducedMotion: false });
+  manager.update({ dtSec: 0.05, timeSec: 0.1, paused: false, reducedMotion: false });
+  assert.equal(manager.getActiveEventId(), "trip-ora-car");
+
+  // Summon Escape Rolling -> stops TripOra and activates Escape Rolling immediately
+  assert.equal(manager.summonEvent("escape-rolling"), true);
+  assert.equal(manager.getActiveEventId(), "escape-rolling");
+
+  const anchor = new THREE.Vector3();
+  assert.equal(manager.getEventAnchor("escape-rolling", anchor), true);
+  assert.ok(Number.isFinite(anchor.x) && Number.isFinite(anchor.y) && Number.isFinite(anchor.z));
+  assert.equal(manager.getEventAnchor("trip-ora-car", anchor), false);
+
   manager.dispose();
 });
 
