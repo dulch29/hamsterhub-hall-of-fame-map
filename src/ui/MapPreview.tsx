@@ -47,9 +47,12 @@ export function MapPreview() {
   const [localData, setLocalData] = useState<ReturnType<typeof parseLocalPreview> | null>(null);
   const [localError, setLocalError] = useState(false);
   const [sheetData, setSheetData] = useState<{ kids: Kid[]; groups: AwardGroup[] } | null>(null);
+  const [sheetPending, setSheetPending] = useState(!localFixture && !groupFixture);
   const demo = useMemo(() => createDiscoveryDemo(groupFixture), [groupFixture]);
   const empty = useMemo(() => ({ kids: [], groups: [] }), []);
-  const { kids, groups } = localFixture ? localData ?? empty : sheetData ?? demo;
+  const { kids, groups } = localFixture
+    ? localData ?? empty
+    : sheetData ?? (sheetPending ? empty : demo);
   const previewArtwork = useMemo(() => Object.fromEntries(groups.map((g) =>
     [g.leadKidId, g.awards.map((a) => a.style)])), [groups]);
   const previewRecipientCounts = useMemo(() => Object.fromEntries(groups.map((group) =>
@@ -163,7 +166,11 @@ export function MapPreview() {
     projectTitle: activeProjectTitle,
   } : null;
   useEffect(() => {
-    if (localFixture || groupFixture) return;
+    if (localFixture || groupFixture) {
+      setSheetPending(false);
+      return;
+    }
+    setSheetPending(true);
     const controller = new AbortController();
     void fetch('/api/hall-of-fame', { signal: controller.signal, cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : null))
@@ -172,7 +179,10 @@ export function MapPreview() {
           setSheetData({ kids: value.kids as Kid[], groups: value.groups as AwardGroup[] });
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!controller.signal.aborted) setSheetPending(false);
+      });
     return () => controller.abort();
   }, [localFixture, groupFixture]);
   useEffect(() => {
