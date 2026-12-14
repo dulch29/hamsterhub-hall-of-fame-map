@@ -199,8 +199,8 @@ export function createGuideHandler(options: {
           }),
         });
         if (!response.ok) {
-          console.warn(`[guide] provider error status=${response.status}`);
-          await response.body?.cancel();
+          const detail = (await boundedText(response.body, 512).catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 220);
+          console.warn(`[guide] provider error status=${response.status}${detail ? ` detail=${detail}` : ''}`);
           return error(response.status === 429 ? 429 : 502, response.status === 429 ? 'RATE_LIMIT' : 'PROVIDER_UNAVAILABLE');
         }
         const value = JSON.parse(await boundedText(response.body, 32 * 1024)) as {
