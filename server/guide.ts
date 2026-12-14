@@ -147,6 +147,14 @@ export function createGuideHandler(options: {
     let aiModel = '';
     let aiReasoningEffort: string | null = null;
     let geminiModel = '';
+    const rawGeminiModel = env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+    if (geminiKey) {
+      if (!/^[a-zA-Z0-9._-]{1,100}$/.test(rawGeminiModel)) {
+        if (!aiKey) return error(503, 'NOT_CONFIGURED');
+      } else {
+        geminiModel = rawGeminiModel;
+      }
+    }
     if (aiKey) {
       const normalizedUrl = normalizeAiUrl(env.AI_API_URL);
       aiModel = env.AI_MODEL?.trim() || DEFAULT_AI_MODEL;
@@ -160,9 +168,6 @@ export function createGuideHandler(options: {
       } else {
         aiReasoningEffort = DEFAULT_AI_REASONING_EFFORT;
       }
-    } else {
-      geminiModel = env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
-      if (!/^[a-zA-Z0-9._-]{1,100}$/.test(geminiModel)) return error(503, 'NOT_CONFIGURED');
     }
 
     if (Date.now() - windowStart >= 60_000) { windowStart = Date.now(); count = 0; }
@@ -201,18 +206,23 @@ export function createGuideHandler(options: {
         if (!response.ok) {
           const detail = (await boundedText(response.body, 512).catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 220);
           console.warn(`[guide] provider error status=${response.status}${detail ? ` detail=${detail}` : ''}`);
-          return error(response.status === 429 ? 429 : 502, response.status === 429 ? 'RATE_LIMIT' : 'PROVIDER_UNAVAILABLE');
+          if (response.status >= 500 && geminiKey && geminiModel) {
+            console.warn('[guide] falling back to Gemini after primary 5xx');
+          } else {
+            return error(response.status === 429 ? 429 : 502, response.status === 429 ? 'RATE_LIMIT' : 'PROVIDER_UNAVAILABLE');
+          }
+        } else {
+          const value = JSON.parse(await boundedText(response.body, 32 * 1024)) as {
+            choices?: Array<{ message?: { content?: unknown } }>;
+          };
+          const rawContent = value?.choices?.[0]?.message?.content;
+          if (typeof rawContent !== 'string' || !rawContent.trim()) {
+            console.warn('[guide] invalid openai-compatible reply');
+            return error(502, 'INVALID_REPLY');
+          }
+          const reply = parseGuideReply(JSON.parse(stripCodeFences(rawContent)), catalog);
+          return Response.json(reply, { headers: responseHeaders });
         }
-        const value = JSON.parse(await boundedText(response.body, 32 * 1024)) as {
-          choices?: Array<{ message?: { content?: unknown } }>;
-        };
-        const rawContent = value?.choices?.[0]?.message?.content;
-        if (typeof rawContent !== 'string' || !rawContent.trim()) {
-          console.warn('[guide] invalid openai-compatible reply');
-          return error(502, 'INVALID_REPLY');
-        }
-        const reply = parseGuideReply(JSON.parse(stripCodeFences(rawContent)), catalog);
-        return Response.json(reply, { headers: responseHeaders });
       }
 
       const response = await providerFetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
@@ -232,8 +242,8 @@ export function createGuideHandler(options: {
         }),
       });
       if (!response.ok) {
-        console.warn(`[guide] provider error status=${response.status}`);
-        await response.body?.cancel();
+        const detail = (await boundedText(response.body, 512).catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 220);
+        console.warn(`[guide] gemini provider error status=${response.status}${detail ? ` detail=${detail}` : ''}`);
         return error(response.status === 429 ? 429 : 502, response.status === 429 ? 'RATE_LIMIT' : 'PROVIDER_UNAVAILABLE');
       }
       const value = JSON.parse(await boundedText(response.body, 32 * 1024));

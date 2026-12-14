@@ -181,3 +181,38 @@ test('Guide allows CORS preflight and cross-site POST from Hamsterhub origins wh
   assert.equal(badPreflight.status, 403);
   assert.equal(badPreflight.headers.get('Access-Control-Allow-Origin'), null);
 });
+
+test('Guide automatically falls back to Gemini when primary OpenAI-compatible provider returns 503', async () => {
+  const calledUrls: string[] = [];
+  const handle = createGuideHandler({
+    env: {
+      AI_API_KEY: 'maxplus-key',
+      AI_API_URL: 'https://api.maxplus-ai.cc/free-credits-pools/v1/chat/completions',
+      AI_MODEL: 'gpt-5.6-luna',
+      GEMINI_API_KEY: 'gemini-fallback-key',
+      GEMINI_MODEL: 'gemini-3.5-flash-lite',
+    },
+    fetch: async (url) => {
+      calledUrls.push(String(url));
+      if (String(url).includes('maxplus-ai.cc')) {
+        return new Response(JSON.stringify({ error: { message: 'MaxPlus AI is temporarily unavailable.' } }), { status: 503 });
+      }
+      return Response.json({
+        status: 'completed',
+        steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify({ text: 'สวัสดีจาก Gemini สำรองครับ', targets: [], openTarget: '' }) }] }],
+      });
+    },
+  });
+
+  const res = await handle(new Request('https://example.test/api/guide', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dataset: 'default', message: 'สวัสดี', history: [] }),
+  }));
+  assert.equal(res.status, 200);
+  const body = await res.json() as { text: string };
+  assert.equal(body.text, 'สวัสดีจาก Gemini สำรองครับ');
+  assert.equal(calledUrls.length, 2);
+  assert.ok(calledUrls[0]!.includes('maxplus-ai.cc'));
+  assert.ok(calledUrls[1]!.includes('generativelanguage.googleapis.com'));
+});
