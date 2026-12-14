@@ -21,21 +21,21 @@ interface SampleSpec {
 }
 
 const SAMPLE_MANIFEST: Record<SampleKey, SampleSpec> = {
-  "katana-swing-1": { url: "/audio/events/katana-swing-1.mp3", gain: 0.72, pitchJitter: 0.08 },
-  "katana-swing-2": { url: "/audio/events/katana-swing-2.mp3", gain: 0.72, pitchJitter: 0.08 },
-  "katana-finisher": { url: "/audio/events/katana-finisher.mp3", gain: 0.78, pitchJitter: 0.05 },
-  "monster-swap": { url: "/audio/events/monster-swap.mp3", gain: 0.6, maxDuration: 0.9, fadeOut: 0.14, pitchJitter: 0.07 },
-  "car-horn": { url: "/audio/events/car-horn.mp3", gain: 0.22, maxDuration: 1.15, fadeOut: 0.14, pitchJitter: 0.04 },
-  "car-drive-purr": { url: "/audio/events/car-engine.mp3", gain: 0.15, maxDuration: 0.95, fadeIn: 0.08, fadeOut: 0.22, pitchJitter: 0.05 },
-  "car-arrive": { url: "/audio/events/car-arrive.wav", gain: 0.48, pitchJitter: 0.03 },
-  "game-tap": { url: "/audio/events/game-tap.mp3", gain: 0.46, pitchJitter: 0.12 },
+  "katana-swing-1": { url: "/audio/events/katana-swing-1.mp3", gain: 0.34, pitchJitter: 0.08 },
+  "katana-swing-2": { url: "/audio/events/katana-swing-2.mp3", gain: 0.36, pitchJitter: 0.08 },
+  "katana-finisher": { url: "/audio/events/katana-finisher.mp3", gain: 0.56, pitchJitter: 0.05 },
+  "monster-swap": { url: "/audio/events/monster-swap.mp3", gain: 0.5, maxDuration: 0.9, fadeOut: 0.14, pitchJitter: 0.07 },
+  "car-horn": { url: "/audio/events/car-horn.mp3", gain: 0.28, maxDuration: 1.15, fadeOut: 0.14, pitchJitter: 0.04 },
+  "car-drive-purr": { url: "/audio/events/car-engine.mp3", gain: 0.2, maxDuration: 0.95, fadeIn: 0.08, fadeOut: 0.22, pitchJitter: 0.05 },
+  "car-arrive": { url: "/audio/events/car-arrive.wav", gain: 0.25, pitchJitter: 0.03 },
+  "game-tap": { url: "/audio/events/game-tap.mp3", gain: 0.34, pitchJitter: 0.12 },
   "game-panic": { url: "/audio/events/game-panic.mp3", gain: 0.5, pitchJitter: 0.08 },
-  "game-victory": { url: "/audio/events/game-victory.mp3", gain: 0.64, maxDuration: 1.8, fadeOut: 0.2, pitchJitter: 0.03 },
-  "buffalo-charge": { url: "/audio/events/buffalo-charge.mp3", gain: 0.62, maxDuration: 1.0, fadeIn: 0.05, fadeOut: 0.18, pitchJitter: 0.05 },
-  "buffalo-ram": { url: "/audio/events/buffalo-ram.mp3", gain: 0.76, maxDuration: 0.85, fadeOut: 0.12, pitchJitter: 0.06 },
-  "tower-collapse": { url: "/audio/events/tower-collapse.mp3", gain: 0.72, maxDuration: 1.35, fadeOut: 0.22, pitchJitter: 0.05 },
-  "meatball-jump": { url: "/audio/events/meatball-jump.mp3", gain: 0.64, pitchJitter: 0.11 },
-  "secret-found": { url: "/audio/events/secret-found.mp3", gain: 0.68, pitchJitter: 0 },
+  "game-victory": { url: "/audio/events/game-victory.mp3", gain: 0.26, maxDuration: 1.8, fadeOut: 0.2, pitchJitter: 0.03 },
+  "buffalo-charge": { url: "/audio/events/buffalo-charge.mp3", gain: 0.56, maxDuration: 1.0, fadeIn: 0.05, fadeOut: 0.18, pitchJitter: 0.05 },
+  "buffalo-ram": { url: "/audio/events/buffalo-ram.mp3", gain: 0.38, maxDuration: 0.85, fadeOut: 0.12, pitchJitter: 0.06 },
+  "tower-collapse": { url: "/audio/events/tower-collapse.mp3", gain: 0.78, maxDuration: 1.35, fadeOut: 0.22, pitchJitter: 0.05 },
+  "meatball-jump": { url: "/audio/events/meatball-jump.mp3", gain: 0.15, pitchJitter: 0.11 },
+  "secret-found": { url: "/audio/events/secret-found.mp3", gain: 0.52, pitchJitter: 0 },
 };
 
 const CLICK_SAMPLE_BY_KIND: Record<MapEventSoundKind, SampleKey> = {
